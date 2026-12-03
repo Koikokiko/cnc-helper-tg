@@ -1,0 +1,83 @@
+// CNC Helper Telegram bot — webhook backend
+// Runtime: Cloudflare Workers + KV. Secrets: BOT_TOKEN, WEBHOOK_SECRET.
+// KV binding: BOT_STATE.
+const API = () => `https://api.telegram.org/bot${BOT_TOKEN()}/`;
+const BOT_TOKEN = () => globalThis.BOT_TOKEN || "";
+const OPS = {
+  Z:"Верх детали", X:"Бок детали X", Y:"Бок детали Y", D:"Отверстие",
+  "D-":"Бобышка", M4X:"Паз по X", M4Y:"Паз по Y", M5X:"Выступ по X", M5Y:"Выступ по Y"
+};
+const MACHINES = {hexagon:"Hexagon",renishaw:"Renishaw",haas:"Haas"};
+const CYCLES = {hexagon:"G65 P9103",renishaw:"G65 P9901",haas:"G65 P9995"};
+const PROBES = {20:["hexagon"],28:["hexagon","renishaw"],30:["haas"],50:["haas"]};
+const dot=n=>String(Number(Number(n).toFixed(4)))+(String(Number(Number(n).toFixed(4))).includes(".")?"":".");
+const num=v=>{if(v===null||v===undefined||String(v).trim()===""||String(v).trim()==="-")return null;const n=Number(String(v).trim().replace(/[−–—]/g,"-").replace(",", "."));return Number.isFinite(n)?n:null;};
+const isCycle=o=>/^M[45][XY]$/.test(o), isDiam=o=>o==="D"||o==="D-";
+const needValue=(m,o)=>!(m==="renishaw"&&["Z","X","Y"].includes(o));
+const needDepth=o=>o==="D-"||/^M5[XY]$/.test(o);
+const needDir=(m,o)=>m==="renishaw"?["X","Y"].includes(o):m==="haas"?["Z","X","Y"].includes(o):["X","Y"].includes(o);
+const fixedNeg=(m,o)=>m!=="renishaw"&&o==="Z";
+const wNumOf=w=>{const m=/^G154P(\d+)$/.exec(w);return m?"154."+("0"+m[1]).slice(-2):({"G54":"1","G55":"2","G56":"3","G57":"4","G58":"5","G59":"6"}[w]||"1");};
+const haasW=w=>/^154\./.test(String(w))?String(w):(53+Number(w))+".";
+function renLine(op,w,neg,d,depth){const s="S"+(53+Number(w))+".";if(op==="Z")return "G65P9901M1.A-3."+s+";";if(op==="X")return "G65P9901M1.A"+(neg?"-":"")+"1."+s+";";if(op==="Y")return "G65P9901M1.A"+(neg?"-":"")+"2."+s+";";if(op==="D")return "G65P9901M2.D"+dot(d)+s+";";if(op==="D-")return "G65P9901M3.D"+dot(d)+"W-"+dot(depth)+s+";";if(op==="M4X")return "G65P9901M4.A1.D"+dot(d)+s+";";if(op==="M4Y")return "G65P9901M4.A2.D"+dot(d)+s+";";if(op==="M5X")return "G65P9901M5.A1.D"+dot(d)+"W-"+dot(depth)+s+";";if(op==="M5Y")return "G65P9901M5.A2.D"+dot(d)+"W-"+dot(depth)+s+";";return "";}
+function haasLine(op,w,val,depth){const p="G65 P9995 W"+haasW(w)+" ";if(op==="Z")return p+"A20. H"+dot(val);if(op==="X")return p+"A20. D"+dot(val);if(op==="Y")return p+"A20. E"+dot(val);if(op==="D")return p+"A10. D"+dot(val)+" E0. H0.";if(op==="D-")return p+"A11. D"+dot(val)+" E"+dot(-Math.abs(depth))+" H0. I0.";if(op==="M4X")return p+"A15. D"+dot(val)+" E0.";if(op==="M4Y")return p+"A17. D"+dot(val)+" E0.";if(op==="M5X")return p+"A14. D"+dot(val)+" E0. H"+dot(-Math.abs(depth));if(op==="M5Y")return p+"A16. D"+dot(val)+" H"+dot(-Math.abs(depth))+" E0.";return "";}
+function hexTokens(op,n,d){if(op==="D")return ["D"+Math.abs(n)];if(op==="D-")return ["D"+(-Math.abs(n)),"Z"+(-Math.abs(d))];return [op+n];}
+function hexCycleLine(op,w,size,depth){const axis=op.slice(-1),boss=op.startsWith("M5");return "G65 P9103 A91 D"+(boss?"-":"")+dot(Math.abs(size))+" W"+Number(w)+". "+axis+"1."+(boss?" Z-"+dot(Math.abs(depth)):"")+";";}
+function singleCode(m,o,w,val,neg,depth){const diam=isDiam(o),cycle=isCycle(o);if(m==="haas")return haasLine(o,w,(diam||cycle)?Math.abs(val):val,depth)+";";if(m==="renishaw")return renLine(o,w,neg,Math.abs(val),depth);if(cycle)return hexCycleLine(o,w,Math.abs(val),depth);return "G65 P9103 A91 W"+w+" "+hexTokens(o,val,depth).join(" ")+";";}
+function validWcs(m,w){return /^G5[4-9]$/.test(w)||(m==="haas"&&/^G154P([1-9]|[1-9]\d)$/.test(w));}
+function validate(m,o,p){if(needValue(m,o)){const v=num(p.val);if(v===null)return isDiam(o)?"Укажите диаметр":"Укажите число";const mag=Math.abs(v);if((isDiam(o)||isCycle(o))&&mag===0)return isDiam(o)?"Диаметр должен быть больше нуля":"Размер должен быть больше нуля";if(o==="Z"&&m!=="renishaw"&&(!(p.neg||v<0)||mag===0))return "Для Z значение должно быть отрицательным — касание сверху вниз";}if(needDepth(o)){const d=num(p.depth);if(d===null||Math.abs(d)===0)return "Укажите отпуск зонда — больше нуля";}return null;}
+const kb=rows=>({inline_keyboard:rows});
+const btn=(text,data)=>({text,callback_data:data});
+async function tg(method,body){const r=await fetch(API()+method,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});return r.json();}
+async function say(chat,text,keyboard){return tg("sendMessage",{chat_id:chat,text,reply_markup:keyboard,disable_web_page_preview:true});}
+async function edit(chat,msg,text,keyboard){return tg("editMessageText",{chat_id:chat,message_id:msg,text,reply_markup:keyboard,disable_web_page_preview:true});}
+async function stateGet(chat,env){return await env.BOT_STATE.get("chat:"+chat,"json")||{step:"home",flow:"single",points:[]};}
+async function stateSet(chat,s,env){await env.BOT_STATE.put("chat:"+chat,JSON.stringify(s),{expirationTtl:86400*30});}
+function home(s){return {inline_keyboard:[[btn("Одиночное обнуление","flow:single"),btn("Многоцелевое обнуление","flow:multi")],[btn("Выравнивание стола","flow:table")]]};}
+function back(s){return [[btn("← Назад","back"),btn("Начать заново","restart")]];}
+function machineKb(){return kb([[btn("Hexagon","machine:hexagon")],[btn("Renishaw","machine:renishaw")],[btn("Haas","machine:haas")],...back()]);}
+function opsKb(){return kb([[btn("Верх детали Z","op:Z")],[btn("Бок детали X","op:X"),btn("Бок детали Y","op:Y")],[btn("Отверстие D","op:D"),btn("Бобышка D−","op:D-")],[btn("Паз X","op:M4X"),btn("Паз Y","op:M4Y")],[btn("Выступ X","op:M5X"),btn("Выступ Y","op:M5Y")],...back()]);}
+function wcsKb(m){const a=[["G54","G55","G56"],["G57","G58","G59"]].map(r=>r.map(w=>btn(w,"wcs:"+w)));if(m==="haas")a.push([btn("G154 P1","wcs:G154P1"),btn("G154 P2","wcs:G154P2"),btn("G154 P3","wcs:G154P3")]);a.push(...back());return kb(a);}
+function opPrompt(s){const o=s.op,m=s.machine;let t=OPS[o]+"\nСтанок: "+MACHINES[m]+" · "+CYCLES[m];if(needValue(m,o))t+="\n"+(o==="D"?"Внутренний диаметр, мм":o==="D-"?"Наружный диаметр, мм":isCycle(o)?"Размер паза / выступа, мм":o==="Z"?(m==="haas"?"Расстояние касания по Z, мм":"Значение по Z, мм"):"Значение по "+o+", мм");if(!needValue(m,o))t+="\nЗначение не нужно: Renishaw сам выполняет касание.";return t;}
+async function askNext(chat,s,env,editMsg){let text="",keyboard=null;
+  if(s.step==="home"){text="CNC Helper\nВыберите режим обнуления:";keyboard=home(s);}
+  else if(s.step==="machine"){text="Выберите станок:";keyboard=machineKb();}
+  else if(s.step==="op"){text="Выберите операцию:";keyboard=opsKb();}
+  else if(s.step==="wcs"){text="Выберите систему координат:";keyboard=wcsKb(s.machine);}
+  else if(s.step==="value"){text=opPrompt(s);if(needDir(s.machine,s.op))keyboard=kb([[btn("Направление +","dir:0"),btn("Направление −","dir:1")],...back(s)]);else keyboard=kb(back(s));}
+  else if(s.step==="depth"){text=(s.op==="D-"?"Отпуск зонда за деталь":"Отпуск зонда за край")+" (мм). Введите число больше нуля.";keyboard=kb(back(s));}
+  else if(s.step==="result"){text="Готовая команда\n"+s.code+"\n\n"+MACHINES[s.machine]+" · "+s.wcs+" · "+OPS[s.op];keyboard=kb([[btn("Скопировать код","copy")],[btn("Новое обнуление","restart")]]);}
+  else if(s.step==="probe"){text="Выберите щуп:";keyboard=kb(Object.keys(PROBES).filter(t=>PROBES[t].includes(s.machine)).map(t=>[btn("T"+t,"probe:"+t)]).concat(back(s)));}
+  else if(s.step==="multihead"){text="Выберите систему координат:";keyboard=wcsKb(s.machine);}
+  else if(s.step==="pointop"){text="Точка "+(s.points.length+1)+": выберите операцию";keyboard=opsKb();}
+  else if(s.step==="pointfield"){text=s.prompt;keyboard=kb(back(s));}
+  else if(s.step==="multiresult"){text="Готовая программа\n"+s.code;keyboard=kb([[btn("Добавить точку","addpoint")],[btn("Новая программа","restart")]]);}
+  else if(s.step==="table"){text=s.prompt;keyboard=kb(back(s));}
+  if(editMsg)await edit(chat,editMsg,text,keyboard);else await say(chat,text,keyboard);
+}
+async function start(chat,s,env){s={step:"home",flow:"single",points:[],machine:null,op:"Z",wcs:"G54"};await stateSet(chat,s,env);await askNext(chat,s,env);}
+function stepSingle(s){if(needValue(s.machine,s.op))s.step="value";else if(needDir(s.machine,s.op))s.step="value";else if(needDepth(s.op))s.step="depth";else s.step="result";}
+function buildSingle(s){const v=needValue(s.machine,s.op)?num(s.val):null,d=needDepth(s.op)?Math.abs(num(s.depth)):null,signed=v===null?null:((s.neg||v<0)?-Math.abs(v):Math.abs(v));s.code=singleCode(s.machine,s.op,wNumOf(s.wcs),signed,!!s.neg,d);s.step="result";}
+function multiBuild(s){const t=s.t,w=wNumOf(s.wcs),m=s.machine;const names={Z:"Z",X:"X",Y:"Y",D:"D VNUTR","D-":"D NARUZH",M4X:"PAZ X",M4Y:"PAZ Y",M5X:"VYSTUP X",M5Y:"VYSTUP Y"},zero={Z:"ZERO Z PLOSKOST",X:"ZERO X TOREC",Y:"ZERO Y TOREC",D:"ZERO VNUTRENNIJ DIAMETR","D-":"ZERO NARUZHNIJ DIAMETR",M4X:"PAZ X",M4Y:"PAZ Y",M5X:"VYSTUP X",M5Y:"VYSTUP Y"};let kinds=[];for(const p of s.points)if(!kinds.includes(names[p.op]))kinds.push(names[p.op]);let comment="OBNULENIE";for(let i=0;i<kinds.length;i++){const c=comment+(i?", ":" ")+kinds[i];if(c.length>60){comment+=" ...";break;}comment=c;}
+ const safe0=num(s.points[0].safe);if(safe0===null)throw Error("Точка 1: укажите безопасную Z");const lines=["T"+t+"M06;","("+comment+");","",s.wcs+"G0G90;","G43Z"+dot(safe0)+"H"+t+";"];
+ for(let i=0;i<s.points.length;i++){const p=s.points[i],n="Точка "+(i+1)+": ",err=validate(m,p.op,p);if(err)throw Error(n+err);const diam=isDiam(p.op),cycle=isCycle(p.op),xn=num(p.x),yn=num(p.y);let x=Math.abs(xn||0),y=Math.abs(yn||0);if(p.xNeg||(xn!==null&&xn<0))x=-x;if(p.yNeg||(yn!==null&&yn<0))y=-y;const v=needValue(m,p.op)?num(p.val):null,val=v===null?null:Math.abs(v),signed=val===null?null:((p.neg||v<0)?-val:val),depth=needDepth(p.op)?Math.abs(num(p.depth)):null,app=num(p.app),feed=num(p.feed),safe=num(p.safe),z0=num(p.start);if(app===null)throw Error(n+"укажите Z подхода");if(feed===null||feed<=0)throw Error(n+"подача должна быть больше 0");if(safe===null)throw Error(n+"укажите безопасную Z");if(z0===null)throw Error(n+"укажите Z опускания");const z=(p.startNeg||z0<0)?-Math.abs(z0):Math.abs(z0);if(!(app>z))throw Error(n+"Z подхода должна быть выше Z опускания");let probe;if(m==="haas")probe=haasLine(p.op,w,(diam||cycle)?val:signed,depth)+";";else if(m==="renishaw")probe=renLine(p.op,w,p.neg,val,depth);else if(cycle)probe=hexCycleLine(p.op,w,val,depth);else probe="G65 P9103 A91 W"+w+" "+hexTokens(p.op,signed,depth).join(" ")+";";lines.push("X"+dot(x)+"Y"+dot(y)+";","Z"+dot(app)+";","G1Z"+dot(z)+"F"+dot(feed)+";",probe,"G0Z"+dot(safe)+";","("+zero[p.op]+");");}lines.push("M0;");return lines.join("\n");}
+async function handleText(chat,text,s,env){if(text==="/start"||text==="/menu"){await start(chat,s,env);return;}if(text==="/cancel"){await start(chat,s,env);return;}
+ if(s.step==="value"){const v=num(text);if(needValue(s.machine,s.op)&&v===null){await say(chat,"Введите корректное число (можно с запятой).");return;}s.val=String(v??"");if(!needDir(s.machine,s.op))s.neg=fixedNeg(s.machine,s.op)||(v!==null&&v<0);if(needDepth(s.op))s.step="depth";else{const e=validate(s.machine,s.op,s);if(e){await say(chat,e);return;}buildSingle(s);} }
+ else if(s.step==="depth"){const v=num(text);if(v===null||Math.abs(v)===0){await say(chat,"Отпуск зонда должен быть больше нуля.");return;}s.depth=String(Math.abs(v));const e=validate(s.machine,s.op,s);if(e){await say(chat,e);return;}buildSingle(s);}
+ else if(s.step==="pointfield"){const v=num(text);if(v===null){await say(chat,"Введите корректное число.");return;}const p=s.points[s.points.length-1],f=s.fields[s.fieldIndex];p[f]=String(v);s.fieldIndex++;await nextPointField(chat,s,env);return;}
+ else if(s.step==="table"){const v=num(text);if(v===null){await say(chat,"Введите корректное число.");return;}s.table[s.fieldIndex]=v;s.fieldIndex++;if(s.fieldIndex<4){s.prompt=["Точка 1 — X, мм","Точка 1 — Z, мм","Точка 2 — X, мм","Точка 2 — Z, мм"][s.fieldIndex];await stateSet(chat,s,env);await askNext(chat,s,env);return;}const [x1,z1,x2,z2]=s.table,dx=x2-x1,dz=z2-z1;if(Math.abs(dx)<10)s.prompt="Точки слишком близко по X (меньше 10 мм). Начните заново.";else{const ang=Math.atan2(dx<0?-dz:dz,Math.abs(dx))*180/Math.PI,fix=-ang,absR=Math.round(Math.abs(fix)*1000)/1000,dir=fix>=0?"B+":"B−",full=dir==="B+"?absR:Math.round((360-absR)*1000)/1000;s.prompt=(absR===0?"Стол уже параллелен оси X":"Поверни стол по "+dir+" на "+absR.toFixed(3)+"° ("+full.toFixed(3)+")")+"\nНаклон "+ang.toFixed(3)+"° · ΔX "+dx.toFixed(3)+" · ΔZ "+dz.toFixed(3);}s.step="table";await stateSet(chat,s,env);await askNext(chat,s,env);return;}
+ else {await say(chat,"Используйте кнопки для продолжения или /start для начала.");return;}
+ await stateSet(chat,s,env);await askNext(chat,s,env);
+}
+async function nextPointField(chat,s,env){const fields=["x","y","app","start","feed","safe"];if(s.fieldIndex>=fields.length){try{s.code=multiBuild(s);s.step="multiresult";}catch(e){s.step="pointfield";s.prompt=e.message;}await stateSet(chat,s,env);await askNext(chat,s,env);return;}s.fields=fields;s.prompt=({x:"X координата точки, мм",y:"Y координата точки, мм",app:"Z подхода, мм",start:"Z опускания, мм",feed:"Подача F, мм/мин",safe:"Безопасная Z, мм"})[fields[s.fieldIndex]];await stateSet(chat,s,env);await askNext(chat,s,env);}
+async function callback(chat,msg,data,s,env){if(data==="restart"){await start(chat,s,env);return;}if(data==="back"){const map={machine:"home",op:"machine",wcs:"op",value:"wcs",depth:"value",result:"value",probe:"machine",multihead:"probe",pointop:"multihead",pointfield:"pointop",multiresult:"pointfield",table:"home"};s.step=map[s.step]||"home";await stateSet(chat,s,env);await askNext(chat,s,env,msg);return;}
+ if(data.startsWith("flow:")){s.flow=data.slice(5);s.step=s.flow==="table"?"table": "machine";if(s.flow==="table"){s.table=[];s.fieldIndex=0;s.prompt="Точка 1 — X, мм";}await stateSet(chat,s,env);await askNext(chat,s,env,msg);return;}
+ if(data.startsWith("machine:")){s.machine=data.slice(8);s.step=s.flow==="multi"?"probe":"op";await stateSet(chat,s,env);await askNext(chat,s,env,msg);return;}
+ if(data.startsWith("probe:")){s.t=data.slice(6);s.step="multihead";await stateSet(chat,s,env);await askNext(chat,s,env,msg);return;}
+ if(data.startsWith("wcs:")){s.wcs=data.slice(4);if(!validWcs(s.machine,s.wcs))s.wcs="G54";if(s.flow==="multi"){s.points=[];s.step="pointop";}else{s.step="op";}await stateSet(chat,s,env);await askNext(chat,s,env,msg);return;}
+ if(data.startsWith("op:")){s.op=data.slice(3);s.val="";s.depth="";s.neg=fixedNeg(s.machine,s.op);if(s.flow==="multi"){s.points.push({op:s.op,val:"",neg:s.neg,depth:"10",x:"0",y:"0",xNeg:false,yNeg:false,app:"50",start:"5",startNeg:false,feed:"500",safe:"200"});if(needValue(s.machine,s.op)||needDir(s.machine,s.op)){s.step="pointfield";s.fields=["val"];s.fieldIndex=0;s.prompt=opPrompt(s)+"\nВведите значение:";}else{s.step="pointfield";s.fields=[];s.fieldIndex=0;await nextPointField(chat,s,env);return;}}else{if(needValue(s.machine,s.op)||needDir(s.machine,s.op))s.step="value";else if(needDepth(s.op))s.step="depth";else buildSingle(s);}await stateSet(chat,s,env);await askNext(chat,s,env,msg);return;}
+ if(data.startsWith("dir:")){s.neg=data.endsWith("1");if(s.step==="value"&&!needValue(s.machine,s.op)){if(needDepth(s.op))s.step="depth";else buildSingle(s);}await stateSet(chat,s,env);await askNext(chat,s,env,msg);return;}
+ if(data==="addpoint"){s.step="pointop";await stateSet(chat,s,env);await askNext(chat,s,env,msg);return;}
+ if(data==="copy"){await say(chat,"Код отображается выше. Нажмите и удерживайте сообщение, чтобы скопировать.");return;}
+}
+export default {async fetch(req,env){globalThis.BOT_TOKEN=env.BOT_TOKEN;if(req.method==="GET")return new Response("CNC Helper bot webhook is running");if(req.method!=="POST")return new Response("Method not allowed",{status:405});if(req.headers.get("X-Telegram-Bot-Api-Secret-Token")!==env.WEBHOOK_SECRET)return new Response("Forbidden",{status:403});let update;try{update=await req.json();}catch{return new Response("Bad Request",{status:400});}const msg=update.message,cb=update.callback_query,chat=msg?.chat?.id??cb?.message?.chat?.id;if(!chat)return new Response("ok");let s=await stateGet(chat,env);try{if(cb){await tg("answerCallbackQuery",{callback_query_id:cb.id});await callback(chat,cb.message.message_id,cb.data,s,env);}else if(msg?.text){await handleText(chat,msg.text,s,env);}}catch(e){await say(chat,"Ошибка: "+(e?.message||"не удалось обработать запрос")+". Проверьте ввод или начните заново: /start");}return new Response("ok");}};
