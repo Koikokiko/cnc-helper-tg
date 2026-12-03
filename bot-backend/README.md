@@ -64,9 +64,9 @@ Workflow подставляет KV ID в конфигурацию только �
 После успешного деплоя Cloudflare покажет адрес Worker вида `https://cnc-helper-telegram-bot.<account-subdomain>.workers.dev`. Webhook Telegram пока нужно установить отдельно, подставив адрес Worker и тот же WEBHOOK_SECRET в команду:
 
 ```bash
-curl -X POST "https://api.telegram.org/bot< BOT_TOKEN >/setWebhook" \
-  -d "url=https://<WORKER_URL>/" \
-  -d "secret_token=<WEBHOOK_SECRET>"
+curl -X POST "https://api.telegram.org/bot${BOT_TOKEN}/setWebhook" \
+  --data-urlencode "url=${WORKER_URL}/" \
+  --data-urlencode "secret_token=${WEBHOOK_SECRET}"
 ```
 
 В команде замените заполнители локально. Не публикуйте её с настоящим BOT_TOKEN или WEBHOOK_SECRET и не отправляйте их в чат.
