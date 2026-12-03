@@ -87,6 +87,21 @@ async function callback(chat,msg,data,s,env){if(data==="restart"){await start(ch
 }
 export default {async fetch(req,env){globalThis.BOT_TOKEN=env.BOT_TOKEN;
   const url=new URL(req.url);
+  // Protected Telegram command-menu setup. The secret is entered locally and sent only to this Worker over HTTPS.
+  if(url.pathname==="/setup-commands"&&req.method==="GET"){
+    return new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>CNC Helper — команды</title><main style="font:16px system-ui;max-width:520px;margin:12vh auto;padding:24px"><h2>CNC Helper</h2><p>Добавить команды в меню Telegram.</p><button id="go" style="font:inherit;padding:12px 18px">Показать команды в Telegram</button><p id="status"></p></main><script>document.getElementById("go").onclick=async()=>{const secret=prompt("Введи сохранённый WEBHOOK_SECRET из iPhone Паролей");if(!secret)return;const s=document.getElementById("status");s.textContent="Настраиваем…";try{const r=await fetch(location.pathname,{method:"POST",headers:{"X-Setup-Secret":secret}});s.textContent=await r.text()}catch(e){s.textContent="Ошибка соединения. Попробуй ещё раз."}};</script>`,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
+  }
+  if(url.pathname==="/setup-commands"&&req.method==="POST"){
+    if(!env.WEBHOOK_SECRET||req.headers.get("X-Setup-Secret")!==env.WEBHOOK_SECRET)return new Response("Неверный секрет. Настройка отклонена.",{status:403,headers:{"cache-control":"no-store"}});
+    if(!env.BOT_TOKEN)return new Response("В Cloudflare не задан BOT_TOKEN.",{status:500});
+    try{
+      const response=await fetch("https://api.telegram.org/bot"+env.BOT_TOKEN+"/setMyCommands",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({commands:[{command:"start",description:"Открыть главное меню"},{command:"menu",description:"Вернуться в меню"},{command:"cancel",description:"Начать заново"}]})});
+      const result=await response.json();
+      if(!result.ok)return new Response("Telegram не принял команды: "+(result.description||"неизвестная ошибка"),{status:502,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store"}});
+      return new Response("Готово. Команды добавлены в меню Telegram. Открой чат с ботом и нажми /.",{headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store"}});
+    }catch(e){return new Response("Не удалось связаться с Telegram API.",{status:502});}
+  }
+  if(url.pathname==="/setup-commands")return new Response("Method not allowed",{status:405,headers:{Allow:"GET, POST"}});
   // One-tap setup page: it can only register this Worker URL and never reveals either secret.
   if(url.pathname==="/setup-webhook"&&req.method==="GET"){
     return new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>CNC Helper — подключение</title><main style="font:16px system-ui;max-width:520px;margin:12vh auto;padding:24px"><h2>CNC Helper</h2><p>Для защиты введи сохранённый в iPhone пароль WEBHOOK_SECRET. Он отправится только этому Worker по HTTPS и не попадёт в адресную строку.</p><button id="go" style="font:inherit;padding:12px 18px">Подключить Telegram</button><p id="status"></p></main><script>document.getElementById("go").onclick=async()=>{const secret=prompt("Введи свой WEBHOOK_SECRET из iPhone Паролей");if(!secret)return;const s=document.getElementById("status");s.textContent="Подключаем…";try{const r=await fetch(location.pathname,{method:"POST",headers:{"X-Setup-Secret":secret}});s.textContent=await r.text()}catch(e){s.textContent="Ошибка соединения. Попробуй ещё раз."}};</script>`,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
