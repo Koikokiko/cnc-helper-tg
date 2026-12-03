@@ -260,7 +260,8 @@ footer.tiny{max-width:560px;margin:10px auto 0;padding:0 14px;color:#6d7887;font
   <div class="lock" id="pointsLock"></div>
   <div id="pointsList"></div>
   <button class="btn btn-secondary" onclick="addPoint()">+ Добавить точку</button>
-  <button class="btn" onclick="genProgram()">Сгенерировать программу</button>
+  <button class="btn" id="genBtn" onclick="genClick()">Сгенерировать программу</button>
+  <div class="hint warn" id="pointsWarn" style="white-space:pre-line;text-align:left"></div>
   <div class="hint" id="pointsMsg"></div>
 </div>
 
@@ -398,7 +399,12 @@ function syncTelegramBackButton(id){
 function go(id,fromTelegramBack){
   var current=document.querySelector('.screen.active');
   var currentId=current?current.id:null;
-  if(currentId&&currentId!==id&&!fromTelegramBack)screenHistory.push(currentId);
+  if(currentId&&currentId!==id&&!fromTelegramBack){
+    var seen=screenHistory.lastIndexOf(id);
+    if(seen>=0)screenHistory.length=seen;
+    else screenHistory.push(currentId);
+  }
+  if(id==='home')screenHistory.length=0;
   document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active');});
   var el=$(id); if(el)el.classList.add('active');
   document.body.setAttribute('data-screen',id);
@@ -523,6 +529,7 @@ function checkCtx(machine,op,o){
 /* ---------- шаг 1: станок ---------- */
 function pickFlow(flow){
   S.flow=flow;
+  if(flow==='multi'){S.points=[];S.code='';S.pointsMachine=null;}
   if(flow==='table'){tblCalc();go('tblScreen');return;}
   var last=load('cncT_machine');
   S.machine=null;
@@ -547,6 +554,7 @@ function pickMachine(m){
 }
 function machineNext(){
   if(!S.machine)return;
+  if(S.flow==='multi'&&S.pointsMachine!==S.machine){S.points=[];S.pointsMachine=S.machine;}
   if(S.flow==='multi'){progHeadRender();go('progHead');}
   else{opPickRender();go('opPick');}
 }
@@ -682,13 +690,20 @@ function resetAll(){
 }
 
 /* ---------- многоцелевое: точки ---------- */
+function zUp(op){return op==='Z'||needDepth(op);}
 function addPoint(){
   var l=S.points.length?S.points[S.points.length-1]:null;
+  // Z опускания: у Z и наружных циклов своё значение (+5), у остальных своё (−10)
+  var up=['5',false], low=['10',true];
+  if(l){
+    var cur=[l.start,l.startNeg], other=[l.alt,l.altNeg];
+    up=zUp(l.op)?cur:other; low=zUp(l.op)?other:cur;
+  }
   S.points.push({
     id:'p'+Date.now()+Math.random().toString(16).slice(2),
     op:'Z', val:'', neg:fixedNeg(S.machine,'Z'), depth:'10',
     x:'0', y:'0', xNeg:false, yNeg:false,
-    app:l?l.app:'50', start:l?l.start:'5', startNeg:l?l.startNeg:false,
+    app:l?l.app:'50', start:up[0], startNeg:up[1], alt:low[0], altNeg:low[1],
     feed:l?l.feed:'500', safe:l?l.safe:'200'
   });
   renderPoints();
@@ -701,13 +716,17 @@ function removePoint(id){
 }
 function setPointOp(id,op){
   var p=pointById(id);if(!p)return;
+  if(zUp(p.op)!==zUp(op)){
+    var st=p.start, sn=p.startNeg;
+    p.start=p.alt; p.startNeg=p.altNeg; p.alt=st; p.altNeg=sn;
+  }
   p.op=op; p.val=''; p.neg=fixedNeg(S.machine,op);
   renderPoints();
 }
 function renderPoints(){
   var m=S.machine;
   $('pointsLock').innerHTML='<span>Станок: <b>&nbsp;'+MACHINE_NAMES[m]+'</b>&nbsp;· щуп T'+S.t+' · '+S.wcs+'. Все точки — для этого станка; сменить его можно только начав новую программу.</span>';
-  if(!S.points.length)S.points=[];
+  progUnconfirm();
   $('pointsList').innerHTML=S.points.map(function(p,i){
     var opsHtml=['Z','X','Y','D','D-','M4X','M4Y','M5X','M5Y'].map(function(o){
       return '<button type="button" class="mode-choice'+(p.op===o?' active':'')+'" style="min-height:44px;font-size:.8rem" data-op="'+o+'" onclick="setPointOp(\''+p.id+'\',\''+o+'\')">'+OPS[o].title+'</button>';
@@ -734,6 +753,23 @@ function renderPoints(){
 }
 
 /* ---------- многоцелевое: программа ---------- */
+var progChecked=false;
+function progUnconfirm(){
+  progChecked=false;
+  var b=$('genBtn'); if(b)b.textContent='Сгенерировать программу';
+  var w=$('pointsWarn'); if(w)w.textContent='';
+}
+function genClick(){
+  if(S.points.length<2||progChecked){genProgram();progUnconfirm();return;}
+  function sg(raw,neg){var r=String(raw).trim().replace(/^[\u2212\u2013\u2014\-]\s*/,'');return (neg||hasNeg(raw)?'-':'')+r;}
+  var rows=S.points.map(function(p,i){
+    return 'Точка '+(i+1)+' ('+OPS[p.op].title+'): X'+sg(p.x,p.xNeg)+' Y'+sg(p.y,p.yNeg)+' · подход Z'+p.app+' → Z'+sg(p.start,p.startNeg)+' F'+p.feed;
+  });
+  $('pointsMsg').textContent=''; $('pointsMsg').className='hint';
+  $('pointsWarn').textContent='Точек: '+S.points.length+'. Проверьте X, Y и Z каждой точки перед генерацией:\n'+rows.join('\n');
+  progChecked=true;
+  $('genBtn').textContent='Проверил — сгенерировать';
+}
 function genProgram(){
   var msg=$('pointsMsg'); msg.className='hint'; msg.textContent='';
   if(!S.points.length){msg.textContent='Добавьте хотя бы одну точку';msg.className='hint error';return;}
@@ -825,6 +861,11 @@ function tblCalc(){
 }
 
 /* ---------- ввод в полях (делегирование) ---------- */
+function stripMinus(c,f){
+  if(!hasNeg(c.obj[f]))return;
+  c.obj[f]=String(c.obj[f]).replace(/^\s*[\u2212\u2013\u2014\-]\s*/,'');
+  var i=c.card.querySelector('[data-f="'+f+'"]'); if(i)i.value=c.obj[f];
+}
 function ctxOf(el){
   var card=el.closest('[data-pt]');
   if(card)return {obj:pointById(card.getAttribute('data-pt')),card:card};
@@ -836,6 +877,7 @@ document.addEventListener('input',function(e){
   var c=ctxOf(e.target);
   if(!c.obj)return;
   c.obj[f]=e.target.value;
+  if(c.obj!==S)progUnconfirm();
   if(hasNeg(e.target.value)){markNeg(c.obj,f);paintSign(c);}
   if(f==='val')syncDir(c);
 });
@@ -844,6 +886,8 @@ document.addEventListener('focusout',function(e){
   var el=e.target;
   if(!el||!el.getAttribute)return;
   var f=el.getAttribute('data-f'); if(!f)return;
+  // знак отдельно хранится только у этих полей; в остальных минус остаётся в числе
+  if(['val','x','y','start'].indexOf(f)<0)return;
   if(!hasNeg(el.value))return;
   var c=ctxOf(el); if(!c.obj)return;
   el.value=String(el.value).replace(/^\s*[\u2212\u2013\u2014\-]\s*/,'');
@@ -857,15 +901,18 @@ document.addEventListener('click',function(e){
   if(s){
     var cs=ctxOf(s); if(!cs.obj)return;
     var fs=s.getAttribute('data-sign');
+    stripMinus(cs,fs);
     if(fs==='x')cs.obj.xNeg=!cs.obj.xNeg;
     else if(fs==='y')cs.obj.yNeg=!cs.obj.yNeg;
     else if(fs==='start')cs.obj.startNeg=!cs.obj.startNeg;
     paintSign(cs);
+    if(cs.obj!==S)progUnconfirm();
     return;
   }
   var b=e.target.closest?e.target.closest('[data-dir]'):null;
   if(!b)return;
   var c=ctxOf(b); if(!c.obj)return;
+  stripMinus(c,'val');
   c.obj.neg=b.getAttribute('data-dir')==='1';
   if(c.card=== $('paramBox')){paramsRender();}
   else{renderPoints();}
