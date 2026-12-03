@@ -44,7 +44,7 @@ async function askNext(chat,s,env,editMsg){let text="",keyboard=null;
   else if(s.step==="machine"){text="Выберите станок:";keyboard=machineKb();}
   else if(s.step==="op"){text="Выберите операцию:";keyboard=opsKb();}
   else if(s.step==="wcs"){text="Выберите систему координат:";keyboard=wcsKb(s.machine);}
-  else if(s.step==="value"){text=opPrompt(s);if(needDir(s.machine,s.op))keyboard=kb([[btn("Направление +","dir:0"),btn("Направление −","dir:1")],...back(s)]);else keyboard=kb(back(s));}
+  else if(s.step==="value"){text=opPrompt(s);if(needDir(s.machine,s.op)&&!fixedNeg(s.machine,s.op))keyboard=kb([[btn("Направление +","dir:0"),btn("Направление −","dir:1")],...back(s)]);else keyboard=kb(back(s));}
   else if(s.step==="depth"){text=(s.op==="D-"?"Отпуск зонда за деталь":"Отпуск зонда за край")+" (мм). Введите число больше нуля.";keyboard=kb(back(s));}
   else if(s.step==="result"){text="Готовая команда\n"+s.code+"\n\n"+MACHINES[s.machine]+" · "+s.wcs+" · "+OPS[s.op];keyboard=kb([[btn("Скопировать код","copy")],[btn("Новое обнуление","restart")]]);}
   else if(s.step==="probe"){text="Выберите щуп:";keyboard=kb(Object.keys(PROBES).filter(t=>PROBES[t].includes(s.machine)).map(t=>[btn("T"+t,"probe:"+t)]).concat(back(s)));}
@@ -69,7 +69,7 @@ async function handleText(chat,text,s,env){if(text==="/start"||text==="/menu"){a
  else {await say(chat,"Используйте кнопки для продолжения или /start для начала.");return;}
  await stateSet(chat,s,env);await askNext(chat,s,env);
 }
-async function nextPointField(chat,s,env){const fields=["x","y","app","start","feed","safe"];if(s.fieldIndex>=fields.length){try{s.code=multiBuild(s);s.step="multiresult";}catch(e){s.step="pointfield";s.prompt=e.message;}await stateSet(chat,s,env);await askNext(chat,s,env);return;}s.fields=fields;s.prompt=({x:"X координата точки, мм",y:"Y координата точки, мм",app:"Z подхода, мм",start:"Z опускания, мм",feed:"Подача F, мм/мин",safe:"Безопасная Z, мм"})[fields[s.fieldIndex]];await stateSet(chat,s,env);await askNext(chat,s,env);}
+async function nextPointField(chat,s,env){const fields=s.fields||["x","y","app","start","feed","safe"];if(s.fieldIndex>=fields.length){try{s.code=multiBuild(s);s.step="multiresult";}catch(e){s.step="pointfield";s.prompt=e.message;}await stateSet(chat,s,env);await askNext(chat,s,env);return;}const f=fields[s.fieldIndex];s.prompt=({val:opPrompt(s)+"\\nВведите значение:",depth:"Отпуск зонда за край, мм — больше нуля",x:"X координата точки, мм",y:"Y координата точки, мм",app:"Z подхода, мм",start:"Z опускания, мм",feed:"Подача F, мм/мин",safe:"Безопасная Z, мм"})[f];await stateSet(chat,s,env);await askNext(chat,s,env);}
 async function callback(chat,msg,data,s,env){if(data==="restart"){await start(chat,s,env);return;}if(data==="back"){const map={machine:"home",op:"machine",wcs:"op",value:"wcs",depth:"value",result:"value",probe:"machine",multihead:"probe",pointop:"multihead",pointfield:"pointop",multiresult:"pointfield",table:"home"};s.step=map[s.step]||"home";await stateSet(chat,s,env);await askNext(chat,s,env,msg);return;}
  if(data.startsWith("flow:")){s.flow=data.slice(5);s.step=s.flow==="table"?"table": "machine";if(s.flow==="table"){s.table=[];s.fieldIndex=0;s.prompt="Точка 1 — X, мм";}await stateSet(chat,s,env);await askNext(chat,s,env,msg);return;}
  if(data.startsWith("machine:")){s.machine=data.slice(8);s.step=s.flow==="multi"?"probe":"op";await stateSet(chat,s,env);await askNext(chat,s,env,msg);return;}
