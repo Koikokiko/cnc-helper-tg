@@ -1,4 +1,4 @@
-name = "cnc-helper-telegram-bot"
+name = "cnc-helper-bot"
 main = "worker.js"
 compatibility_date = "2026-12-03"
 
