@@ -1,0 +1,7 @@
+name = "cnc-helper-telegram-bot"
+main = "worker.js"
+compatibility_date = "2026-12-03"
+
+[[kv_namespaces]]
+binding = "BOT_STATE"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
