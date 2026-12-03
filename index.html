@@ -4,14 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101215">
-<title>Обнуление — тестовый поток</title>
+<meta name="description" content="CNC помощник — расчёт обнуления щупом и выравнивания стола.">
+<title>CNC помощник — Обнуление</title>
 <style>
 :root{
   --bg:#101215; --card:rgba(255,255,255,.055); --border:rgba(150,170,200,.22);
   --text:#e7ecf3; --muted:#93a0b2; --accent:#4b90d0; --ok:#5fbf8a; --warn:#e0b24a; --err:#e2685f;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0}
+html,body{margin:0;padding:0;min-height:100%}
+html{min-height:100%;background:#101215}
+body{min-height:100vh;min-height:100dvh}
+body.telegram-app{padding-top:calc(env(safe-area-inset-top,0px) + var(--tg-viewport-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px))}
+body.telegram-app .screen{padding-top:12px}
+body.telegram-app .back{display:none}
+body.telegram-app{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px) + var(--tg-viewport-safe-area-inset-bottom,0px) + var(--tg-content-safe-area-inset-bottom,0px))}
+
 body{
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
   background:radial-gradient(ellipse at 50% 0%,rgba(130,140,150,.13),transparent 48%),linear-gradient(160deg,#1a1a1a 0%,#101215 58%,#1c1c1c 100%);
@@ -76,7 +84,6 @@ header p{margin:0 0 14px;color:var(--muted);font-size:.88rem}
 .wcs-row button{background:rgba(255,255,255,.06);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:9px 12px;font-size:.85rem;cursor:pointer}
 .wcs-row button.on{background:linear-gradient(135deg,#737d87,#535353);border-color:#aeb6bf}
 select{width:100%;background:rgba(0,0,0,.25);border:1px solid var(--border);border-radius:13px;padding:13px;color:var(--text);font-size:1rem;outline:none}
-.testbar{max-width:560px;margin:0 auto;padding:10px 14px 0;font-size:.74rem;color:#c9a86a;letter-spacing:.02em}
 footer.tiny{max-width:560px;margin:10px auto 0;padding:0 14px;color:#6d7887;font-size:.74rem;line-height:1.5}
 /* ---------- знаки + / − ---------- */
 .mode-choice{display:flex;align-items:center;justify-content:center;gap:7px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.03));border:1px solid rgba(150,175,210,.2);box-shadow:0 1px 0 rgba(255,255,255,.06) inset;color:#b6c3d4;font-variant-numeric:tabular-nums;transition:transform .14s ease,border-color .16s ease,background .16s ease,color .16s ease,box-shadow .16s ease}
@@ -99,22 +106,18 @@ footer.tiny{max-width:560px;margin:10px auto 0;padding:0 14px;color:#6d7887;font
   .mode-choice.active:hover{color:#fff}
   .sign-btn:hover{border-color:rgba(130,180,240,.5);color:#dbe7f5}
 }
-/* Telegram Mini App: скрываем встроенные кнопки «Назад», используем BackButton TG */
-body.tg .back{display:none !important;}
-body.tg{padding-top:env(safe-area-inset-top,0px);}
 </style>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
 
+
 <!-- ===================== ГЛАВНЫЙ ЭКРАН ===================== -->
 <div class="screen active" id="home">
-  <header><h1>CNC помощник</h1><p>Тест нового потока «Обнуление»</p></header>
+  <header><h1>CNC помощник</h1><p>
   <button class="big-choice" onclick="go('probeMenu')">
     <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="#cdd8e6" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="6" r="3"/><path d="M12 9v7"/><path d="M5 20h14"/><path d="M9 16h6"/></svg></div>
     <div><div class="t">Обнуление</div><div class="s">Щупом, по точкам или выравнивание стола</div></div>
   </button>
-  <p class="note">Всё остальное в этом тесте не нужно — здесь проверяется только порядок экранов и то, насколько понятно без знания приложения.</p>
 </div>
 
 <!-- ===================== РЕЖИМ ===================== -->
@@ -295,8 +298,9 @@ body.tg{padding-top:env(safe-area-inset-top,0px);}
   <p class="note">Знак поправки B зависит от станка: если на вашем станке доворот идёт в другую сторону, поменяйте знак в коде вручную.</p>
 </div>
 
-<footer class="tiny">Тестовый проект: интерфейс новый, строки циклов собираются тем же генератором, что и в основном приложении. Подходы и подачи в многоцелевом режиме здесь упрощены — это не готовая программа для станка.</footer>
 
+
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
 /* ==================== ENGINE:BEGIN (копия логики основного приложения) ==================== */
 var MACHINE_NAMES = {hexagon:'Hexagon', renishaw:'Renishaw', haas:'Haas'};
@@ -384,36 +388,40 @@ function syncDir(c){
 }
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function $(id){return document.getElementById(id);}
-var navHistory=[];
-var isNavigatingBack=false;
-function go(id){
-  if(!isNavigatingBack){
-    var cur=document.querySelector('.screen.active');
-    var curId=cur?cur.id:null;
-    if(curId && curId!==id) navHistory.push(curId);
-  }
-  isNavigatingBack=false;
+var screenHistory=[];
+var tgApp=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:null;
+function syncTelegramBackButton(id){
+  if(!tgApp||!tgApp.BackButton)return;
+  if(id==='home'||!screenHistory.length)tgApp.BackButton.hide();
+  else tgApp.BackButton.show();
+}
+function go(id,fromTelegramBack){
+  var current=document.querySelector('.screen.active');
+  var currentId=current?current.id:null;
+  if(currentId&&currentId!==id&&!fromTelegramBack)screenHistory.push(currentId);
   document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active');});
   var el=$(id); if(el)el.classList.add('active');
   document.body.setAttribute('data-screen',id);
+  syncTelegramBackButton(id);
   window.scrollTo(0,0);
-  tgUpdateBack();
 }
-function tgBack(){
-  if(navHistory.length>0){
-    isNavigatingBack=true;
-    go(navHistory.pop());
-  } else {
-    if(window.Telegram && window.Telegram.WebApp) window.Telegram.WebApp.close();
-  }
+function telegramBack(){
+  var previous=screenHistory.pop()||'home';
+  go(previous,true);
 }
-function tgUpdateBack(){
-  if(!(window.Telegram && window.Telegram.WebApp)) return;
-  var tg=window.Telegram.WebApp;
-  var cur=document.querySelector('.screen.active');
-  var isHome = !cur || cur.id==='home';
-  if(isHome){ tg.BackButton.hide(); }
-  else { tg.BackButton.show(); }
+function initTelegramMiniApp(){
+  if(!tgApp)return;
+  document.body.classList.add('telegram-app');
+  try{
+    tgApp.ready();
+    tgApp.expand();
+    if(tgApp.setHeaderColor)tgApp.setHeaderColor('#101215');
+    if(tgApp.setBackgroundColor)tgApp.setBackgroundColor('#101215');
+    if(tgApp.BackButton){
+      tgApp.BackButton.onClick(telegramBack);
+      syncTelegramBackButton(document.querySelector('.screen.active')?.id||'home');
+    }
+  }catch(e){console.warn('Telegram WebApp initialization:',e);}
 }
 function save(k,v){try{localStorage.setItem(k,v);}catch(e){}}
 function load(k){try{return localStorage.getItem(k);}catch(e){return null;}}
@@ -501,8 +509,7 @@ function checkCtx(machine,op,o){
     var v=parseNum(o.val);
     if(v===null)return isDiam(op)?'Укажите диаметр':'Укажите число';
     var mag=Math.abs(v), neg=!!o.neg||v<0;
-    if((isDiam(op)||isCycle(op))&&mag===0)return isDiam(op)?'Диаметр должен быть больше нуля':'Размер должен быт
-ь больше нуля';
+    if((isDiam(op)||isCycle(op))&&mag===0)return isDiam(op)?'Диаметр должен быть больше нуля':'Размер должен быть больше нуля';
     if(op==='Z'&&machine!=='renishaw'&&(!neg||mag===0))
       return 'Для Z значение должно быть отрицательным — касание сверху вниз';
   }
@@ -866,21 +873,11 @@ document.addEventListener('click',function(e){
 
 /* ---------- старт ---------- */
 (function init(){
+  initTelegramMiniApp();
   var m=load('cncT_machine'); if(m&&MACHINE_NAMES[m])S.machine=m;
   var w=load('cncT_wcs'); if(w)S.wcs=w;
   var t=load('cncT_t'); if(t)S.t=t;
   tblCalc();
-  // Telegram Mini App init
-  if(window.Telegram && window.Telegram.WebApp){
-    var tg=window.Telegram.WebApp;
-    document.body.classList.add('tg');
-    try{tg.expand();}catch(e){}
-    try{tg.ready();}catch(e){}
-    try{tg.setHeaderColor('#0f172a');}catch(e){}
-    try{tg.setBackgroundColor('#0f172a');}catch(e){}
-    try{tg.BackButton.onClick(tgBack);}catch(e){}
-    tgUpdateBack();
-  }
 })();
 </script>
 </body>
