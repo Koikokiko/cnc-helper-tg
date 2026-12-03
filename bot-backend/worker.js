@@ -35,7 +35,23 @@ const escHtml=v=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replac
 const NL=String.fromCharCode(10);
 function screen(step,title,body){return "<b>CNC HELPER</b>"+NL+NL+"<b>"+escHtml(title)+"</b>"+NL+NL+body;}
 async function stateGet(chat,env){return await env.BOT_STATE.get("chat:"+chat,"json")||{step:"home",flow:"single",points:[]};}
-async function stateSet(chat,s,env){await env.BOT_STATE.put("chat:"+chat,JSON.stringify(s),{expirationTtl:86400*30});}
+async function stateSet(chat,s,env){
+  const key="chat:"+chat, value=JSON.stringify(s), options={expirationTtl:86400*30};
+  let lastError;
+  for(let attempt=0;attempt<5;attempt++){
+    try{await env.BOT_STATE.put(key,value,options);return;}
+    catch(e){
+      lastError=e;
+      const message=String(e?.message||e);
+      const limited=/429|too many requests|rate.?limit/i.test(message);
+      if(!limited||attempt===4)break;
+      await new Promise(resolve=>setTimeout(resolve,[1100,2200,4400,8800][attempt]));
+    }
+  }
+  throw new Error(/429|too many requests|rate.?limit/i.test(String(lastError?.message||lastError))
+    ?"Cloudflare временно ограничил сохранение. Подождите несколько секунд и повторите последнее действие."
+    :"Не удалось сохранить состояние. Повторите последнее действие.");
+}
 function home(s){return {inline_keyboard:[[btn("▣  Одиночное обнуление","flow:single")],[btn("▦  Многоцелевое обнуление","flow:multi")],[btn("⌁  Выравнивание стола","flow:table")]]};}
 function back(s){return [[btn("Назад","back"),btn("Начать заново","restart")]];}
 function machineKb(){return kb([[btn("Hexagon","machine:hexagon")],[btn("Renishaw","machine:renishaw")],[btn("Haas","machine:haas")],...back()]);}
@@ -144,4 +160,4 @@ export default {async fetch(req,env){globalThis.BOT_TOKEN=env.BOT_TOKEN;
     }catch(e){return new Response("Не удалось связаться с Telegram API.",{status:502});}
   }
   if(url.pathname==="/setup-webhook")return new Response("Method not allowed",{status:405,headers:{Allow:"GET, POST"}});
-if(req.method==="GET")return new Response("CNC Helper bot webhook is running");if(req.method!=="POST")return new Response("Method not allowed",{status:405});if(req.headers.get("X-Telegram-Bot-Api-Secret-Token")!==env.WEBHOOK_SECRET)return new Response("Forbidden",{status:403});let update;try{update=await req.json();}catch{return new Response("Bad Request",{status:400});}const msg=update.message,cb=update.callback_query,chat=msg?.chat?.id??cb?.message?.chat?.id;if(!chat)return new Response("ok");let s=await stateGet(chat,env);try{if(cb){await tg("answerCallbackQuery",{callback_query_id:cb.id});await callback(chat,cb.message.message_id,cb.data,s,env);}else if(msg?.text){await handleText(chat,msg.text,s,env);}}catch(e){await say(chat,"Ошибка: "+(e?.message||"не удалось обработать запрос")+". Проверьте ввод или начните заново: /start");}return new Response("ok");}};
+if(req.method==="GET")return new Response("CNC Helper bot webhook is running");if(req.method!=="POST")return new Response("Method not allowed",{status:405});if(req.headers.get("X-Telegram-Bot-Api-Secret-Token")!==env.WEBHOOK_SECRET)return new Response("Forbidden",{status:403});let update;try{update=await req.json();}catch{return new Response("Bad Request",{status:400});}const msg=update.message,cb=update.callback_query,chat=msg?.chat?.id??cb?.message?.chat?.id;if(!chat)return new Response("ok");let s=await stateGet(chat,env);try{if(cb){await tg("answerCallbackQuery",{callback_query_id:cb.id});await callback(chat,cb.message.message_id,cb.data,s,env);}else if(msg?.text){await handleText(chat,msg.text,s,env);}}catch(e){await say(chat,"Ошибка: "+(e?.message||"не удалось обработать запрос"));}return new Response("ok");}};
