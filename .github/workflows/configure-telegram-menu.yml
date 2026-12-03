@@ -1,0 +1,30 @@
+name: Configure Telegram Mini App menu
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  configure-menu:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Telegram bot menu button
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TELEGRAM_BOT_TOKEN:-}" ]; then
+            echo "Missing TELEGRAM_BOT_TOKEN repository secret."
+            exit 1
+          fi
+
+          response="$(curl -fsS \
+            -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setChatMenuButton" \
+            -H "Content-Type: application/json" \
+            --data '{"menu_button":{"type":"web_app","text":"Открыть CNC Helper","web_app":{"url":"https://koikokiko.github.io/cnc-helper-tg/"}}}')"
+
+          printf '%s' "$response" | jq -e '.ok == true' >/dev/null
+          echo "Telegram Mini App menu button configured."
