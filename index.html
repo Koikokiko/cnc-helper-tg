@@ -4,21 +4,884 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101215">
-<title>Обнуление</title>
-<meta http-equiv="refresh" content="0;url=https://cnc-helper-tg-tcmh2z-preview.freebuff.site">
+<title>Обнуление — тестовый поток</title>
+<style>
+:root{
+  --bg:#101215; --card:rgba(255,255,255,.055); --border:rgba(150,170,200,.22);
+  --text:#e7ecf3; --muted:#93a0b2; --accent:#4b90d0; --ok:#5fbf8a; --warn:#e0b24a; --err:#e2685f;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  background:radial-gradient(ellipse at 50% 0%,rgba(130,140,150,.13),transparent 48%),linear-gradient(160deg,#1a1a1a 0%,#101215 58%,#1c1c1c 100%);
+  color:var(--text);min-height:100vh;padding:0 0 40px;
+  font-size:17px;line-height:1.35;
+}
+.screen{display:none;padding:16px 14px 30px;max-width:560px;margin:0 auto}
+.screen.active{display:block}
+h1{font-size:1.34rem;margin:6px 0 2px;letter-spacing:-.02em}
+h2{font-size:1.05rem;margin:0 0 2px}
+header p{margin:0 0 14px;color:var(--muted);font-size:.88rem}
+.back{background:none;border:0;color:var(--muted);font-size:.95rem;padding:6px 2px 10px;cursor:pointer}
+.card{background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.025));border:1px solid var(--border);border-radius:18px;padding:18px;margin-bottom:14px}
+.section-title{font-size:.82rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:10px}
+.note{color:var(--muted);font-size:.82rem;line-height:1.45;margin:8px 0 0}
+.big-choice{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.025));border:1px solid var(--border);border-radius:18px;padding:16px;margin-bottom:12px;color:var(--text);font-size:1rem;cursor:pointer;transition:transform .12s ease,border-color .12s ease}
+.big-choice:active{transform:scale(.985)}
+.big-choice .t{font-weight:600}
+.big-choice .s{color:var(--muted);font-size:.82rem;margin-top:3px;line-height:1.4}
+.big-choice.picked{border-color:rgba(93,155,255,.7);box-shadow:0 0 0 1px rgba(93,155,255,.35) inset}
+.icon-box{flex:0 0 auto;width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,rgba(170,180,190,.22),rgba(100,110,120,.08))}
+.icon-box svg{width:34px;height:34px}
+.ops{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.op-btn{display:flex;flex-direction:column;align-items:flex-start;gap:8px;background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.025));border:1px solid var(--border);border-radius:18px;padding:13px;color:var(--text);font-size:.92rem;font-weight:600;text-align:left;cursor:pointer;line-height:1.25}
+.op-btn:active{transform:scale(.975)}
+.op-btn .icon-box{width:44px;height:44px}
+.op-btn .icon-box svg{width:30px;height:30px}
+.btn{display:block;width:100%;border:1px solid rgba(170,180,190,.45);border-radius:16px;padding:15px;font-size:1rem;font-weight:650;color:#fff;background:linear-gradient(135deg,#6f819a,#414d60);margin-top:14px;cursor:pointer}
+.btn:active{background:#5d6d84}
+.btn:disabled{opacity:.42}
+.btn-secondary{background:rgba(255,255,255,.06);border-color:var(--border);color:var(--text)}
+.field{margin-bottom:14px}
+.field:last-child{margin-bottom:0}
+.field label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:7px}
+.field input{width:100%;background:rgba(0,0,0,.25);border:1px solid var(--border);border-radius:13px;padding:13px;color:var(--text);font-size:1.06rem;outline:none}
+.field input.error{border-color:var(--err)}
+.row{display:flex;gap:10px;align-items:center}
+.row input{flex:1;min-width:0}
+.sign-fixed{flex:0 0 auto;font-size:1.4rem;font-weight:700;color:var(--accent)}
+.sign-btn{flex:0 0 auto;min-width:52px;min-height:48px;border-radius:13px;border:1px solid rgba(130,160,210,.28);background:rgba(255,255,255,.06);color:var(--text);font-size:1.2rem;font-weight:700;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.sign-btn.active{background:linear-gradient(135deg,#737d87,#535353);border-color:#aeb6bf;color:#fff}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mode-choice{min-height:52px;padding:10px 12px;border-radius:14px;border:1px solid rgba(130,160,210,.28);background:rgba(255,255,255,.06);color:var(--text);font-size:.95rem;font-weight:650;cursor:pointer}
+.mode-choice.active{background:linear-gradient(135deg,#737d87,#535353);border-color:#aeb6bf;color:#fff}
+.chip{display:inline-flex;align-items:center;gap:7px;background:rgba(75,144,208,.14);border:1px solid rgba(75,144,208,.38);color:#bcd8f2;border-radius:999px;padding:7px 12px;font-size:.82rem;margin-bottom:14px}
+.steps{display:flex;align-items:center;gap:8px;margin:0 0 12px;color:var(--muted);font-size:.78rem;letter-spacing:.03em}
+.dots{display:flex;gap:5px}
+.dot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.18)}
+.dot.on{background:var(--accent)}
+.code{background:#0b0d10;border:1px solid var(--border);border-radius:14px;padding:14px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9rem;line-height:1.55;white-space:pre-wrap;word-break:break-word;color:#cfe3f5}
+.hint{font-size:.86rem;margin-top:10px;color:var(--muted);min-height:1px}
+.hint.error{color:var(--err)}
+.hint.warn{color:var(--warn)}
+.point-card{border:1px solid var(--border);border-radius:18px;padding:16px;margin-bottom:14px;background:linear-gradient(145deg,rgba(255,255,255,.06),rgba(255,255,255,.02))}
+.point-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.point-head b{font-size:.95rem}
+.del{background:none;border:1px solid var(--border);color:var(--muted);border-radius:10px;padding:6px 11px;font-size:.8rem;cursor:pointer}
+.lock{display:flex;align-items:center;gap:10px;background:rgba(224,178,74,.1);border:1px solid rgba(224,178,74,.35);color:#e8cd8f;border-radius:14px;padding:12px;font-size:.84rem;margin-bottom:14px}
+.summary{font-size:.95rem;line-height:1.5}
+.summary b{color:#fff}
+.wcs-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.wcs-row button{background:rgba(255,255,255,.06);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:9px 12px;font-size:.85rem;cursor:pointer}
+.wcs-row button.on{background:linear-gradient(135deg,#737d87,#535353);border-color:#aeb6bf}
+select{width:100%;background:rgba(0,0,0,.25);border:1px solid var(--border);border-radius:13px;padding:13px;color:var(--text);font-size:1rem;outline:none}
+.testbar{max-width:560px;margin:0 auto;padding:10px 14px 0;font-size:.74rem;color:#c9a86a;letter-spacing:.02em}
+footer.tiny{max-width:560px;margin:10px auto 0;padding:0 14px;color:#6d7887;font-size:.74rem;line-height:1.5}
+/* ---------- знаки + / − ---------- */
+.mode-choice{display:flex;align-items:center;justify-content:center;gap:7px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.03));border:1px solid rgba(150,175,210,.2);box-shadow:0 1px 0 rgba(255,255,255,.06) inset;color:#b6c3d4;font-variant-numeric:tabular-nums;transition:transform .14s ease,border-color .16s ease,background .16s ease,color .16s ease,box-shadow .16s ease}
+.mode-choice .sgn{font-size:1.18em;font-weight:800;line-height:1;color:#8ea4bd}
+.row.sign-field{background:rgba(0,0,0,.25);border:1px solid var(--border);border-radius:14px;padding:0 6px;transition:border-color .16s ease,box-shadow .16s ease}
+.row.sign-field:focus-within{border-color:rgba(93,155,255,.6);box-shadow:0 0 0 3px rgba(93,155,255,.12)}
+.sign-field input{background:none;border:0;padding:13px 6px;text-align:left}
+.sign-field .sign-btn{min-width:38px;width:38px;min-height:38px;border:0;background:none;border-radius:10px;font-size:1.2rem;box-shadow:none}
+.sign-field .sign-btn.active{background:rgba(93,155,255,.24);color:#fff}
+.sign-field .sign-fixed{width:34px;min-height:34px;border:0;border-radius:10px;background:rgba(93,155,255,.14);box-shadow:none;color:#9dc2f0;font-size:1.2rem}
+.mode-choice:active{transform:scale(.97)}
+.mode-choice.active{background:linear-gradient(180deg,rgba(93,155,255,.34),rgba(75,144,208,.16));border-color:rgba(130,185,255,.75);color:#fff;box-shadow:0 0 0 1px rgba(130,185,255,.35) inset,0 10px 24px -16px rgba(93,155,255,.95),0 1px 0 rgba(255,255,255,.22) inset}
+.mode-choice.active .sgn{color:#fff}
+.sign-fixed{display:flex;align-items:center;justify-content:center;width:48px;min-height:48px;border-radius:14px;background:linear-gradient(180deg,rgba(93,155,255,.3),rgba(75,144,208,.12));border:1px solid rgba(130,185,255,.6);color:#e2eeff;font-size:1.35rem;box-shadow:0 1px 0 rgba(255,255,255,.16) inset,0 8px 20px -14px rgba(93,155,255,.85)}
+.sign-btn{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.035));border:1px solid rgba(150,180,215,.24);color:#9fb3ca;box-shadow:0 1px 0 rgba(255,255,255,.07) inset;transition:background .16s ease,border-color .16s ease,color .16s ease,transform .14s ease,box-shadow .16s ease}
+.sign-btn:active{transform:scale(.96)}
+.sign-btn.active{background:linear-gradient(180deg,rgba(93,155,255,.34),rgba(75,144,208,.18));border-color:rgba(130,185,255,.8);color:#fff;box-shadow:0 0 0 1px rgba(130,185,255,.35) inset,0 8px 20px -12px rgba(93,155,255,.85)}
+@media (hover:hover){
+  .mode-choice:hover{border-color:rgba(130,180,240,.5);color:#dbe7f5}
+  .mode-choice.active:hover{color:#fff}
+  .sign-btn:hover{border-color:rgba(130,180,240,.5);color:#dbe7f5}
+}
+/* Telegram Mini App: скрываем встроенные кнопки «Назад», используем BackButton TG */
+body.tg .back{display:none !important;}
+body.tg{padding-top:env(safe-area-inset-top,0px);}
+</style>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+
+<!-- ===================== ГЛАВНЫЙ ЭКРАН ===================== -->
+<div class="screen active" id="home">
+  <header><h1>CNC помощник</h1><p>Тест нового потока «Обнуление»</p></header>
+  <button class="big-choice" onclick="go('probeMenu')">
+    <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="#cdd8e6" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="6" r="3"/><path d="M12 9v7"/><path d="M5 20h14"/><path d="M9 16h6"/></svg></div>
+    <div><div class="t">Обнуление</div><div class="s">Щупом, по точкам или выравнивание стола</div></div>
+  </button>
+  <p class="note">Всё остальное в этом тесте не нужно — здесь проверяется только порядок экранов и то, насколько понятно без знания приложения.</p>
+</div>
+
+<!-- ===================== РЕЖИМ ===================== -->
+<div class="screen" id="probeMenu">
+  <button class="back" onclick="go('home')">← В меню</button>
+  <header><h1>Обнуление</h1><p>Выберите режим</p></header>
+
+  <button class="big-choice" onclick="pickFlow('single')">
+    <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="#cdd8e6" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="5" r="2.6"/><path d="M12 7.6v7.4"/><path d="M7 19h10"/><path d="M12 15v4"/></svg></div>
+    <div><div class="t">Обнуление щупом</div><div class="s">Одна операция: касание, диаметр, паз или выступ. Сразу готовый цикл.</div></div>
+  </button>
+
+  <button class="big-choice" onclick="pickFlow('multi')">
+    <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="#cdd8e6" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="7" r="1.8"/><circle cx="17" cy="9" r="1.8"/><circle cx="11" cy="17" r="1.8"/><path d="M7.4 8.4l7.9 .2M16.2 10.6l-4 5M9.6 15.7L6.9 9"/></svg></div>
+    <div><div class="t">Многоцелевое обнуление</div><div class="s">Несколько точек в одну программу. Станок и щуп выбираются один раз на всю программу.</div></div>
+  </button>
+
+  <button class="big-choice" onclick="pickFlow('table')">
+    <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="#cdd8e6" stroke-width="1.8" stroke-linecap="round"><path d="M3 15L21 9"/><circle cx="3" cy="15" r="1.7"/><circle cx="21" cy="9" r="1.7"/><path d="M3 19h18" stroke-dasharray="2 2"/></svg></div>
+    <div><div class="t">Выравнивание стола</div><div class="s">Угол поворота по двум точкам: на сколько и в какую сторону довернуть стол.</div></div>
+  </button>
+</div>
+
+<!-- ===================== СТАНОК ===================== -->
+<div class="screen" id="machinePick">
+  <button class="back" onclick="go('probeMenu')">← Назад</button>
+  <div class="steps"><span>Шаг 1 из 4</span><span class="dots"><i class="dot on"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i></span></div>
+  <header><h1>Станок</h1><p>От станка зависит вид цикла в коде</p></header>
+  <div id="machineList"></div>
+  <button class="btn" id="machineNext" onclick="machineNext()" disabled>Далее</button>
+  <p class="note" id="machineNote"></p>
+</div>
+
+<!-- ===================== ЧТО ОБНУЛЯЕМ ===================== -->
+<div class="screen" id="opPick">
+  <button class="back" onclick="go('machinePick')">← Назад</button>
+  <div class="steps"><span>Шаг 2 из 4</span><span class="dots"><i class="dot on"></i><i class="dot on"></i><i class="dot"></i><i class="dot"></i></span></div>
+  <header><h1>Что обнуляем</h1><p>Выберите одну операцию</p></header>
+  <div class="chip" id="opChip"></div>
+  <div class="section-title">Касание</div>
+  <div class="ops">
+    <button class="op-btn" onclick="pickOp('Z')">
+      <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="24" y="4" width="16" height="9" rx="3" stroke="#cdd8e6"/><path d="M32 13v17" stroke="#cdd8e6"/><circle cx="32" cy="35" r="4" stroke="#cdd8e6"/><rect x="8" y="45" width="40" height="11" rx="2" stroke="#cdd8e6"/><path d="M54 12v24M49 31l5 5 5-5" stroke="#8fa4c0"/></svg></div>
+      Верх детали<span class="s" style="font-weight:400;color:var(--muted);font-size:.76rem">Z — касание сверху</span>
+    </button>
+    <button class="op-btn" onclick="pickOp('X')">
+      <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="26" width="10" height="12" rx="3" stroke="#cdd8e6"/><path d="M14 32h18" stroke="#cdd8e6"/><circle cx="37" cy="32" r="4" stroke="#cdd8e6"/><rect x="46" y="10" width="12" height="44" rx="2" stroke="#cdd8e6"/><path d="M50 20l8-8M50 32l8-8M50 44l8-8" stroke="#8fa4c0"/></svg></div>
+      Бок детали X<span class="s" style="font-weight:400;color:var(--muted);font-size:.76rem">Касание по X</span>
+    </button>
+    <button class="op-btn" onclick="pickOp('Y')">
+      <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="24" y="4" width="16" height="9" rx="3" stroke="#cdd8e6"/><path d="M32 13v17" stroke="#cdd8e6"/><circle cx="32" cy="35" r="4" stroke="#cdd8e6"/><rect x="8" y="45" width="48" height="11" rx="2" stroke="#cdd8e6"/><path d="M16 56l9-11M28 56l9-11M40 56l9-11" stroke="#8fa4c0"/></svg></div>
+      Бок детали Y<span class="s" style="font-weight:400;color:var(--muted);font-size:.76rem">Касание по Y</span>
+    </button>
+  </div>
+  <div class="section-title" style="margin-top:18px">Диаметры</div>
+  <div class="ops">
+    <button class="op-btn" onclick="pickOp('D')">
+      <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="26" width="48" height="30" rx="3" stroke="#cdd8e6"/><circle cx="32" cy="43" r="10" stroke="#8fa4c0"/><path d="M32 5v22" stroke="#cdd8e6"/><circle cx="32" cy="32" r="3" stroke="#cdd8e6" fill="#cdd8e6"/></svg></div>
+      Отверстие<span class="s" style="font-weight:400;color:var(--muted);font-size:.76rem">Внутренний диаметр</span>
+    </button>
+    <button class="op-btn" onclick="pickOp('D-')">
+      <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="48" width="48" height="9" rx="2" stroke="#cdd8e6"/><rect x="20" y="30" width="24" height="18" rx="2" stroke="#cdd8e6"/><path d="M32 5v16" stroke="#cdd8e6"/><circle cx="32" cy="25" r="4" stroke="#cdd8e6"/></svg></div>
+      Бобышка<span class="s" style="font-weight:400;color:var(--muted);font-size:.76rem">Наружный диаметр</span>
+    </button>
+  </div>
+  <div class="section-title" style="margin-top:18px">Паз и выступ</div>
+  <div class="ops">
+    <button class="op-btn" onclick="pickOp('M4X')">
+      <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 13h15v14h16V13h15v38H9z"/></svg></div>
+      Паз по X<span class="s" style="font-weight:400;color:var(--muted);font-size:.76rem">Центр паза, ось X</span>
+    </button>
+    <button class="op-btn" onclick="pickOp('M4Y')">
+      <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 9h14v15h14V9h14v46H13z"/></svg></div>
+      Паз по Y<span class="s" style="font-weight:400;color:var(--muted);font-size:.76rem">Центр паза, ось Y</span>
+    </button>
+    <button class="op-btn" onclick="pickOp('M5X')">
+      <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 25h15V13h16v12h15v26H9z"/></svg></div>
+      Выступ по X<span class="s" style="font-weight:400;color:var(--muted);font-size:.76rem">Центр выступа, ось X</span>
+    </button>
+    <button class="op-btn" onclick="pickOp('M5Y')">
+      <div class="icon-box"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M25 9h14v15h12v16H13V24h12z"/></svg></div>
+      Выступ по Y<span class="s" style="font-weight:400;color:var(--muted);font-size:.76rem">Центр выступа, ось Y</span>
+    </button>
+  </div>
+</div>
+
+<!-- ===================== ПАРАМЕТРЫ ===================== -->
+<div class="screen" id="params">
+  <button class="back" onclick="go('opPick')">← Назад</button>
+  <div class="steps"><span>Шаг 3 из 4</span><span class="dots"><i class="dot on"></i><i class="dot on"></i><i class="dot on"></i><i class="dot"></i></span></div>
+  <header><h1 id="paramsTitle">Верх детали</h1><p id="paramsSub">Только то, что нужно для этой операции</p></header>
+  <div class="card">
+    <div class="section-title">Куда записать</div>
+    <select id="paramsWcs" onchange="setWcs(this.value)"></select>
+    <p class="note" id="wcsNote"></p>
+  </div>
+  <div class="card" id="paramBox"></div>
+  <button class="btn" onclick="goResult()">Далее — код</button>
+  <div class="hint" id="paramsMsg"></div>
+</div>
+
+<!-- ===================== РЕЗУЛЬТАТ ===================== -->
+<div class="screen" id="result">
+  <button class="back" onclick="go('params')">← Изменить</button>
+  <div class="steps"><span>Шаг 4 из 4</span><span class="dots"><i class="dot on"></i><i class="dot on"></i><i class="dot on"></i><i class="dot on"></i></span></div>
+  <header><h1>Готовый цикл</h1><p>Проверьте, что собрано то, что нужно</p></header>
+  <div class="card"><div class="summary" id="resultSummary"></div></div>
+  <div class="code" id="resultCode"></div>
+  <button class="btn" onclick="copyCode('resultCode','resultMsg')">Скопировать</button>
+  <div class="wcs-row" id="wcsRow"></div>
+  <p class="note">То же самое на другой системе координат — одним нажатием, остальное не меняется.</p>
+  <button class="btn btn-secondary" onclick="resetSingle()">Новое обнуление</button>
+  <div class="hint" id="resultMsg"></div>
+</div>
+
+<!-- ===================== МНОГОЦЕЛЕВОЕ: ШАПКА ===================== -->
+<div class="screen" id="progHead">
+  <button class="back" onclick="go('machinePick')">← Назад</button>
+  <div class="steps"><span>Шаг 2 из 4</span><span class="dots"><i class="dot on"></i><i class="dot on"></i><i class="dot"></i><i class="dot"></i></span></div>
+  <header><h1>Программа</h1><p>Щуп и система координат для всей программы</p></header>
+  <div class="lock" id="headLock"></div>
+  <div class="card">
+    <div class="section-title">Щуп (T)</div>
+    <div class="grid2" id="tChips" style="grid-template-columns:repeat(2,1fr)"></div>
+    <p class="note">H всегда равен T. Комментарий OBNULENIE с названиями операций добавляется сам.</p>
+  </div>
+  <div class="card">
+    <div class="section-title">Система координат</div>
+    <select id="headWcs" onchange="setWcs(this.value)"></select>
+    <p class="note" id="headWcsNote"></p>
+  </div>
+  <button class="btn" onclick="pointsStart()">Далее — точки</button>
+</div>
+
+<!-- ===================== МНОГОЦЕЛЕВОЕ: ТОЧКИ ===================== -->
+<div class="screen" id="progPoints">
+  <button class="back" onclick="go('progHead')">← Назад</button>
+  <div class="steps"><span>Шаг 3 из 4</span><span class="dots"><i class="dot on"></i><i class="dot on"></i><i class="dot on"></i><i class="dot"></i></span></div>
+  <header><h1>Точки</h1><p>Одна точка — одна операция</p></header>
+  <div class="lock" id="pointsLock"></div>
+  <div id="pointsList"></div>
+  <button class="btn btn-secondary" onclick="addPoint()">+ Добавить точку</button>
+  <button class="btn" onclick="genProgram()">Сгенерировать программу</button>
+  <div class="hint" id="pointsMsg"></div>
+</div>
+
+<!-- ===================== МНОГОЦЕЛЕВОЕ: РЕЗУЛЬТАТ ===================== -->
+<div class="screen" id="progResult">
+  <button class="back" onclick="go('progPoints')">← Назад</button>
+  <div class="steps"><span>Шаг 4 из 4</span><span class="dots"><i class="dot on"></i><i class="dot on"></i><i class="dot on"></i><i class="dot on"></i></span></div>
+  <header><h1>Готовая программа</h1><p id="progResultSub"></p></header>
+  <div class="code" id="progCode"></div>
+  <button class="btn" onclick="copyCode('progCode','progMsg')">Скопировать</button>
+  <button class="btn btn-secondary" onclick="go('progPoints')">← Изменить точки</button>
+  <button class="btn btn-secondary" onclick="resetAll()">Новая программа</button>
+  <div class="hint" id="progMsg"></div>
+</div>
+
+<!-- ===================== ВЫРАВНИВАНИЕ СТОЛА ===================== -->
+<div class="screen" id="tblScreen">
+  <button class="back" onclick="go('probeMenu')">← Назад</button>
+  <header><h1>Выравнивание стола</h1><p>Две точки по X — насколько довернуть стол</p></header>
+  <div class="card">
+    <div class="section-title">Точка 1</div>
+    <div class="grid2">
+      <div class="field"><label>X, мм</label><input type="text" id="t1x" inputmode="decimal" value="0" oninput="tblCalc()"></div>
+      <div class="field"><label>Z, мм</label><input type="text" id="t1z" inputmode="decimal" value="0" oninput="tblCalc()"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="section-title">Точка 2</div>
+    <div class="grid2">
+      <div class="field"><label>X, мм</label><input type="text" id="t2x" inputmode="decimal" value="100" oninput="tblCalc()"></div>
+      <div class="field"><label>Z, мм</label><input type="text" id="t2z" inputmode="decimal" value="0" oninput="tblCalc()"></div>
+    </div>
+  </div>
+  <div class="card" id="tblRes"><div class="hint">Введите числа в поля X и Z</div></div>
+  <p class="note">Знак поправки B зависит от станка: если на вашем станке доворот идёт в другую сторону, поменяйте знак в коде вручную.</p>
+</div>
+
+<footer class="tiny">Тестовый проект: интерфейс новый, строки циклов собираются тем же генератором, что и в основном приложении. Подходы и подачи в многоцелевом режиме здесь упрощены — это не готовая программа для станка.</footer>
+
 <script>
-(function(){
-  var url='https://cnc-helper-tg-tcmh2z-preview.freebuff.site';
-  try{if(window.Telegram&&window.Telegram.WebApp){window.Telegram.WebApp.ready();}}catch(e){}
-  try{window.location.replace(url);}catch(e){}
-  try{window.location.href=url;}catch(e){}
-  setTimeout(function(){window.location.href=url;},100);
+/* ==================== ENGINE:BEGIN (копия логики основного приложения) ==================== */
+var MACHINE_NAMES = {hexagon:'Hexagon', renishaw:'Renishaw', haas:'Haas'};
+var MACHINE_CYCLE = {hexagon:'G65 P9103', renishaw:'G65 P9901', haas:'G65 P9995'};
+var PROBE_T = {'20':['hexagon'],'28':['hexagon','renishaw'],'30':['haas'],'50':['haas']};
+
+function dot(n){var s=String(Number(Number(n).toFixed(4)));return s.indexOf('.')<0?s+'.':s;}
+function parseNum(raw){var r=String(raw==null?'':raw).trim().replace(/[\u2212\u2013\u2014]/g,'-').replace(',','.');if(r===''||r==='-'||!isFinite(Number(r)))return null;return Number(r);}
+function haasW(w){return /^154\./.test(String(w))?String(w):(53+Number(w))+'.';}
+
+function renLine(op,w,neg,d,depth){
+  var s='S'+(53+Number(w))+'.';
+  if(op==='Z')return 'G65P9901M1.A-3.'+s+';';
+  if(op==='X')return 'G65P9901M1.A'+(neg?'-':'')+'1.'+s+';';
+  if(op==='Y')return 'G65P9901M1.A'+(neg?'-':'')+'2.'+s+';';
+  if(op==='D')return 'G65P9901M2.D'+dot(d)+s+';';
+  if(op==='D-')return 'G65P9901M3.D'+dot(d)+'W-'+dot(depth)+s+';';
+  if(op==='M4X')return 'G65P9901M4.A1.D'+dot(d)+s+';';
+  if(op==='M4Y')return 'G65P9901M4.A2.D'+dot(d)+s+';';
+  if(op==='M5X')return 'G65P9901M5.A1.D'+dot(d)+'W-'+dot(depth)+s+';';
+  if(op==='M5Y')return 'G65P9901M5.A2.D'+dot(d)+'W-'+dot(depth)+s+';';
+  return '';
+}
+function haasLine(op,w,val,depth){
+  var p='G65 P9995 W'+haasW(w)+' ';
+  if(op==='Z')return p+'A20. H'+dot(val);
+  if(op==='X')return p+'A20. D'+dot(val);
+  if(op==='Y')return p+'A20. E'+dot(val);
+  if(op==='D')return p+'A10. D'+dot(val)+' E0. H0.';
+  if(op==='D-')return p+'A11. D'+dot(val)+' E'+dot(-Math.abs(depth))+' H0. I0.';
+  if(op==='M4X')return p+'A15. D'+dot(val)+' E0.';
+  if(op==='M4Y')return p+'A17. D'+dot(val)+' E0.';
+  if(op==='M5X')return p+'A14. D'+dot(val)+' E0. H'+dot(-Math.abs(depth));
+  if(op==='M5Y')return p+'A16. D'+dot(val)+' H'+dot(-Math.abs(depth))+' E0.';
+  return '';
+}
+function hexTokens(op,num,depth){
+  if(op==='D')return ['D'+Math.abs(num)];
+  if(op==='D-')return ['D'+(-Math.abs(num)),'Z'+(-Math.abs(depth))];
+  return [op+num];
+}
+function hexCycleLine(op,wNum,size,depth){
+  var axis=op.slice(-1), isBoss=op.indexOf('M5')===0;
+  return 'G65 P9103 A91 D'+(isBoss?'-':'')+dot(Math.abs(size))+' W'+Number(wNum)+'. '+axis+'1.'+(isBoss?' Z-'+dot(Math.abs(depth)):'')+';';
+}
+function singleCode(machine,op,w,val,neg,depth){
+  var diam=(op==='D'||op==='D-'), cycle=/^M[45][XY]$/.test(op);
+  if(machine==='haas') return haasLine(op,w,(diam||cycle)?Math.abs(val):val,depth)+';';
+  if(machine==='renishaw') return renLine(op,w,neg,diam?Math.abs(val):Math.abs(val),depth);
+  if(cycle) return hexCycleLine(op,w,Math.abs(val),depth);
+  return 'G65 P9103 A91 W'+w+' '+hexTokens(op,val,depth).join(' ')+';';
+}
+function wNumOf(wcs){
+  var m=/^G154P(\d+)$/.exec(wcs);
+  if(m) return '154.'+('0'+m[1]).slice(-2);
+  return {'G54':'1','G55':'2','G56':'3','G57':'4','G58':'5','G59':'6'}[wcs]||'1';
+}
+/* ==================== ENGINE:END ==================== */
+
+/* ---------- вспомогательное ---------- */
+function hasNeg(raw){return /^\s*[\u2212\u2013\u2014\-]/.test(String(raw==null?'':raw));}
+function markNeg(o,f){
+  if(f==='val')o.neg=true;
+  else if(f==='x')o.xNeg=true;
+  else if(f==='y')o.yNeg=true;
+  else if(f==='start')o.startNeg=true;
+}
+function signBtn(f,neg){
+  return '<button type="button" class="sign-btn'+(neg?' active':'')+'" data-sign="'+f+'" aria-label="Сменить знак">'+(neg?'−':'+')+'</button>';
+}
+function paintSign(c){
+  if(!c||!c.card||!c.obj)return;
+  c.card.querySelectorAll('[data-sign]').forEach(function(b){
+    var f=b.getAttribute('data-sign');
+    var neg=(f==='x')?!!c.obj.xNeg:(f==='y')?!!c.obj.yNeg:!!c.obj.startNeg;
+    b.classList.toggle('active',neg);
+    b.textContent=neg?'−':'+';
+  });
+}
+function syncDir(c){
+  if(!c||!c.card||!c.obj)return;
+  c.card.querySelectorAll('[data-dir]').forEach(function(b){
+    b.classList.toggle('active',(b.getAttribute('data-dir')==='1')===!!c.obj.neg);
+  });
+}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function $(id){return document.getElementById(id);}
+var navHistory=[];
+var isNavigatingBack=false;
+function go(id){
+  if(!isNavigatingBack){
+    var cur=document.querySelector('.screen.active');
+    var curId=cur?cur.id:null;
+    if(curId && curId!==id) navHistory.push(curId);
+  }
+  isNavigatingBack=false;
+  document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active');});
+  var el=$(id); if(el)el.classList.add('active');
+  document.body.setAttribute('data-screen',id);
+  window.scrollTo(0,0);
+  tgUpdateBack();
+}
+function tgBack(){
+  if(navHistory.length>0){
+    isNavigatingBack=true;
+    go(navHistory.pop());
+  } else {
+    if(window.Telegram && window.Telegram.WebApp) window.Telegram.WebApp.close();
+  }
+}
+function tgUpdateBack(){
+  if(!(window.Telegram && window.Telegram.WebApp)) return;
+  var tg=window.Telegram.WebApp;
+  var cur=document.querySelector('.screen.active');
+  var isHome = !cur || cur.id==='home';
+  if(isHome){ tg.BackButton.hide(); }
+  else { tg.BackButton.show(); }
+}
+function save(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+function load(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+
+/* ---------- состояние ---------- */
+var S={
+  flow:'single', machine:null, op:'Z',
+  val:'', neg:false, depth:'',
+  wcs:'G54', t:'28', points:[], code:''
+};
+var OPS={
+  'Z':{title:'Верх детали', group:'Касание'},
+  'X':{title:'Бок детали X', group:'Касание'},
+  'Y':{title:'Бок детали Y', group:'Касание'},
+  'D':{title:'Отверстие', group:'Диаметры'},
+  'D-':{title:'Бобышка', group:'Диаметры'},
+  'M4X':{title:'Паз по X', group:'Паз и выступ'},
+  'M4Y':{title:'Паз по Y', group:'Паз и выступ'},
+  'M5X':{title:'Выступ по X', group:'Паз и выступ'},
+  'M5Y':{title:'Выступ по Y', group:'Паз и выступ'}
+};
+
+/* ---------- вопросы под станок и операцию ---------- */
+function needValue(machine,op){
+  if(machine==='renishaw'&&(op==='Z'||op==='X'||op==='Y'))return false;
+  return true;
+}
+function needDepth(op){return op==='D-'||/^M5[XY]$/.test(op);}
+function needDir(machine,op){
+  if(machine==='renishaw')return op==='X'||op==='Y';
+  if(machine==='haas')return op==='Z'||op==='X'||op==='Y';
+  return op==='X'||op==='Y';
+}
+function fixedNeg(machine,op){return machine!=='renishaw'&&op==='Z';}
+function valueLabel(machine,op){
+  if(op==='D')return 'Внутренний диаметр, мм';
+  if(op==='D-')return 'Наружный диаметр, мм';
+  if(/^M[45][XY]$/.test(op))return 'Размер паза / выступа, мм';
+  if(op==='Z')return machine==='haas'?'Расстояние касания по Z, мм':'Значение по Z, мм';
+  return machine==='haas'?'Расстояние касания, мм':'Значение по '+op+', мм';
+}
+function valuePlaceholder(machine,op){
+  if(op==='D')return 'Например, 20';
+  if(op==='D-')return 'Например, 40';
+  if(/^M[45][XY]$/.test(op))return 'Например, 100';
+  return 'Например, 10';
+}
+function isCycle(op){return /^M[45][XY]$/.test(op);}
+function isDiam(op){return op==='D'||op==='D-';}
+
+/* ---------- общий блок полей (одиночная операция и точка) ---------- */
+function controlsHtml(machine,op,o){
+  var h='';
+  if(!needValue(machine,op)&&!needDir(machine,op)){
+    return '<p class="hint" style="margin-top:0">Значение не нужно: цикл сам опускает щуп сверху вниз (A-3).</p>';
+  }
+  if(needValue(machine,op)){
+    h+='<div class="field"><label>'+valueLabel(machine,op)+'</label><div class="row'+(fixedNeg(machine,op)?' sign-field':'')+'">';
+    if(fixedNeg(machine,op))h+='<span class="sign-fixed">−</span>';
+    h+='<input type="text" inputmode="decimal" data-f="val" value="'+esc(o.val)+'" placeholder="'+valuePlaceholder(machine,op)+'"></div>';
+    if(needDir(machine,op)&&!fixedNeg(machine,op)){
+      h+='<div class="grid2" style="margin-top:10px">'
+        +'<button type="button" class="mode-choice'+(o.neg?'':' active')+'" data-dir="0"><b class="sgn">+</b>'+op+'</button>'
+        +'<button type="button" class="mode-choice'+(o.neg?' active':'')+'" data-dir="1"><b class="sgn">−</b>'+op+'</button></div>'
+        +'<p class="note">С какой стороны щуп подходит к детали. Минус можно набрать прямо в поле числа.</p>';
+    }
+    h+='</div>';
+  } else {
+    h+='<div class="field"><label>С какой стороны подъезжает щуп</label><div class="grid2">'
+      +'<button type="button" class="mode-choice'+(o.neg?'':' active')+'" data-dir="0"><b class="sgn">+</b>'+op+'</button>'
+      +'<button type="button" class="mode-choice'+(o.neg?' active':'')+'" data-dir="1"><b class="sgn">−</b>'+op+'</button></div>'
+      +'<p class="note">Значение не нужно: Renishaw сам едет до касания, важен только знак направления.</p></div>';
+  }
+  if(needDepth(op)){
+    h+='<div class="field"><label>'+(op==='D-'?'Отпуск зонда за деталь, мм':'Отпуск зонда за край, мм')+'</label>'
+      +'<input type="text" inputmode="decimal" data-f="depth" value="'+esc(o.depth)+'" placeholder="Например, 10">'
+      +'<p class="note">Насколько цикл отведёт щуп за край, чтобы он не задел деталь.</p></div>';
+  }
+  return h;
+}
+
+/* ---------- проверка полей ---------- */
+function checkCtx(machine,op,o){
+  if(needValue(machine,op)){
+    var v=parseNum(o.val);
+    if(v===null)return isDiam(op)?'Укажите диаметр':'Укажите число';
+    var mag=Math.abs(v), neg=!!o.neg||v<0;
+    if((isDiam(op)||isCycle(op))&&mag===0)return isDiam(op)?'Диаметр должен быть больше нуля':'Размер должен быт
+ь больше нуля';
+    if(op==='Z'&&machine!=='renishaw'&&(!neg||mag===0))
+      return 'Для Z значение должно быть отрицательным — касание сверху вниз';
+  }
+  if(needDepth(op)){
+    var d=parseNum(o.depth);
+    if(d===null||Math.abs(d)===0)return 'Укажите отпуск зонда — больше нуля';
+  }
+  return null;
+}
+
+/* ---------- шаг 1: станок ---------- */
+function pickFlow(flow){
+  S.flow=flow;
+  if(flow==='table'){tblCalc();go('tblScreen');return;}
+  var last=load('cncT_machine');
+  S.machine=null;
+  var list=[['hexagon','Hexagon','G65 P9103'],['renishaw','Renishaw','G65 P9901'],['haas','Haas','G65 P9995']];
+  $('machineList').innerHTML=list.map(function(m){
+    return '<button class="big-choice" data-machine="'+m[0]+'" onclick="pickMachine(\''+m[0]+'\')">'
+      +'<div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="#cdd8e6" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 14V8h10v6"/><path d="M12 8V4"/><circle cx="12" cy="4" r="1.4"/></svg></div>'
+      +'<div><div class="t">'+m[1]+'</div><div class="s">Цикл '+m[2]+(last===m[0]?' · прошлый раз':'')+'</div></div></button>';
+  }).join('');
+  $('machineNext').disabled=true;
+  $('machineNote').textContent='Станок выбирается один раз и действует на всё, что будет дальше.';
+  go('machinePick');
+}
+function pickMachine(m){
+  S.machine=m;
+  document.querySelectorAll('#machineList .big-choice').forEach(function(b){
+    b.classList.toggle('picked', b.getAttribute('data-machine')===m);
+  });
+  $('machineNext').disabled=false;
+  save('cncT_machine',m);
+  $('machineNote').textContent='Выбран '+MACHINE_NAMES[m]+'. Если станок не тот — нажмите на другой, пока не ушли дальше.';
+}
+function machineNext(){
+  if(!S.machine)return;
+  if(S.flow==='multi'){progHeadRender();go('progHead');}
+  else{opPickRender();go('opPick');}
+}
+
+/* ---------- шаг 2: операция ---------- */
+function opPickRender(){
+  $('opChip').textContent=MACHINE_NAMES[S.machine]+' · цикл '+MACHINE_CYCLE[S.machine];
+}
+function pickOp(op){
+  S.op=op;
+  S.val=''; S.neg=fixedNeg(S.machine,op); S.depth='';
+  paramsRender();
+  go('params');
+}
+
+/* ---------- шаг 3: параметры ---------- */
+function wcsListHtml(machine){
+  var h='<option value="G54">G54</option><option value="G55">G55</option><option value="G56">G56</option><option value="G57">G57</option><option value="G58">G58</option><option value="G59">G59</option>';
+  if(machine==='haas'){
+    h+='<optgroup label="G154 P1–P99">';
+    for(var i=1;i<=99;i++){var v='G154P'+i;h+='<option value="'+v+'">G154 P'+i+'</option>';}
+    h+='</optgroup>';
+  }
+  return h;
+}
+function wcsOk(machine,wcs){
+  if(/^G154P/.test(wcs))return machine==='haas';
+  return /^G5[4-9]$/.test(wcs);
+}
+function setWcs(v){
+  S.wcs=v; save('cncT_wcs',v);
+  if($('resultCode')&&$('result').classList.contains('active'))renderResult();
+  var n=$('wcsNote'); if(n)n.textContent=wcsNoteText();
+  var h=$('headWcsNote'); if(h)h.textContent=wcsNoteText();
+}
+function wcsNoteText(){
+  return S.machine==='haas'?'У Haas кроме G54–G59 доступны G154 P1–P99.':'Система координат, в которую станок запишет ноль.';
+}
+function paramsRender(){
+  var m=S.machine,op=S.op;
+  $('paramsTitle').textContent=OPS[op].title;
+  $('paramsSub').textContent=MACHINE_NAMES[m]+' · '+OPS[op].group+' · '+MACHINE_CYCLE[m];
+  var sel=$('paramsWcs');
+  sel.innerHTML=wcsListHtml(m);
+  if(!wcsOk(m,S.wcs))S.wcs='G54';
+  sel.value=S.wcs;
+  $('wcsNote').textContent=wcsNoteText();
+  $('paramBox').innerHTML='<div class="section-title">'+OPS[op].title+'</div>'+controlsHtml(m,op,S);
+  $('paramsMsg').textContent='';
+  $('paramsMsg').className='hint';
+}
+
+/* ---------- шаг 4: результат ---------- */
+function opSizeText(machine,op,o){
+  var v=parseNum(o.val);
+  if(isDiam(op))return 'Ø'+Math.abs(v)+' '+(op==='D'?'внутренний':'наружный');
+  if(isCycle(op))return 'размер '+Math.abs(v)+' мм'+(needDepth(op)?', отпуск '+Math.abs(parseNum(o.depth))+' мм':'');
+  var neg=!!o.neg||(v!==null&&v<0);
+  if(op==='Z')return machine==='renishaw'?'касание сверху':'Z'+(neg?'−':'')+Math.abs(v);
+  if(v===null)return op+(neg?'−':'+')+' (до касания)';
+  return op+(neg?'−':'+')+Math.abs(v);
+}
+function goResult(){
+  var err=checkCtx(S.machine,S.op,S);
+  var msg=$('paramsMsg');
+  if(err){
+    msg.textContent=err; msg.className='hint error';
+    $('paramBox').querySelectorAll('input').forEach(function(i){i.classList.remove('error');});
+    var bad=$('paramBox').querySelector('[data-f="val"]')||$('paramBox').querySelector('[data-f="depth"]');
+    if(bad)bad.classList.add('error');
+    return;
+  }
+  msg.textContent='';
+  renderResult();
+  go('result');
+}
+function renderResult(){
+  var m=S.machine,op=S.op,w=wNumOf(S.wcs);
+  var num=needValue(m,op)?parseNum(S.val):null;
+  var depth=needDepth(op)?parseNum(S.depth):null;
+  if(depth!==null)depth=Math.abs(depth);
+  var signed=(num===null)?null:((S.neg||num<0)?-Math.abs(num):Math.abs(num));
+  S.code=singleCode(m,op,w,signed,!!S.neg,depth);
+  $('resultSummary').innerHTML=
+    '<b>'+MACHINE_NAMES[m]+'</b> · '+S.wcs+' · <b>'+OPS[op].title+'</b><br>'
+    +opSizeText(m,op,S)+'<br>'
+    +'<span style="color:var(--muted);font-size:.82rem">Цикл '+MACHINE_CYCLE[m]+'</span>';
+  $('resultCode').textContent=S.code;
+  $('wcsRow').innerHTML=['G54','G55','G56','G57','G58','G59'].map(function(x){
+    return '<button class="'+(x===S.wcs?'on':'')+'" onclick="setWcs(\''+x+'\')">'+x+'</button>';
+  }).join('');
+  $('resultMsg').textContent='';
+}
+function copyCode(boxId,msgId){
+  var text=$(boxId).textContent;
+  function done(){$(msgId).textContent='Скопировано';}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,fallback);}
+  else fallback();
+  function fallback(){
+    var ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();
+    try{document.execCommand('copy');done();}catch(e){$(msgId).textContent='Не удалось скопировать, выделите вручную';}
+    document.body.removeChild(ta);
+  }
+}
+function resetSingle(){
+  S.op='Z';S.val='';S.neg=false;S.depth='';
+  opPickRender();go('opPick');
+}
+
+/* ---------- многоцелевое: шапка ---------- */
+function progHeadRender(){
+  var m=S.machine;
+  $('headLock').innerHTML='<span>Станок: <b>&nbsp;'+MACHINE_NAMES[m]+'</b>&nbsp;— выбран на старте.</span>';
+  var ts=Object.keys(PROBE_T).filter(function(t){return PROBE_T[t].indexOf(m)>=0;});
+  if(ts.indexOf(S.t)<0)S.t=ts[0];
+  $('tChips').innerHTML=ts.map(function(t){
+    return '<button type="button" class="mode-choice'+(S.t===t?' active':'')+'" onclick="pickT(\''+t+'\')">T'+t+'</button>';
+  }).join('');
+  var sel=$('headWcs');sel.innerHTML=wcsListHtml(m);
+  if(!wcsOk(m,S.wcs))S.wcs='G54';
+  sel.value=S.wcs;
+  $('headWcsNote').textContent=wcsNoteText();
+}
+function pickT(t){S.t=t;save('cncT_t',t);progHeadRender();}
+function pointsStart(){
+  if(!S.points.length)addPoint();else renderPoints();
+  $('pointsMsg').textContent='';
+  go('progPoints');
+}
+function resetAll(){
+  S.points=[];S.code='';S.op='Z';S.val='';S.neg=false;S.depth='';
+  S.flow='multi';pickFlow('multi');
+}
+
+/* ---------- многоцелевое: точки ---------- */
+function addPoint(){
+  var l=S.points.length?S.points[S.points.length-1]:null;
+  S.points.push({
+    id:'p'+Date.now()+Math.random().toString(16).slice(2),
+    op:'Z', val:'', neg:fixedNeg(S.machine,'Z'), depth:'10',
+    x:'0', y:'0', xNeg:false, yNeg:false,
+    app:l?l.app:'50', start:l?l.start:'5', startNeg:l?l.startNeg:false,
+    feed:l?l.feed:'500', safe:l?l.safe:'200'
+  });
+  renderPoints();
+}
+function pointById(id){return S.points.filter(function(p){return p.id===id;})[0];}
+function removePoint(id){
+  if(S.points.length<=1)return;
+  S.points=S.points.filter(function(p){return p.id!==id;});
+  renderPoints();
+}
+function setPointOp(id,op){
+  var p=pointById(id);if(!p)return;
+  p.op=op; p.val=''; p.neg=fixedNeg(S.machine,op);
+  renderPoints();
+}
+function renderPoints(){
+  var m=S.machine;
+  $('pointsLock').innerHTML='<span>Станок: <b>&nbsp;'+MACHINE_NAMES[m]+'</b>&nbsp;· щуп T'+S.t+' · '+S.wcs+'. Все точки — для этого станка; сменить его можно только начав новую программу.</span>';
+  if(!S.points.length)S.points=[];
+  $('pointsList').innerHTML=S.points.map(function(p,i){
+    var opsHtml=['Z','X','Y','D','D-','M4X','M4Y','M5X','M5Y'].map(function(o){
+      return '<button type="button" class="mode-choice'+(p.op===o?' active':'')+'" style="min-height:44px;font-size:.8rem" data-op="'+o+'" onclick="setPointOp(\''+p.id+'\',\''+o+'\')">'+OPS[o].title+'</button>';
+    }).join('');
+    return '<div class="point-card" data-pt="'+p.id+'">'
+      +'<div class="point-head"><b>Точка '+(i+1)+'</b>'+(S.points.length>1?'<button class="del" onclick="removePoint(\''+p.id+'\')">Удалить</button>':'')+'</div>'
+      +'<div class="grid2" style="grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px">'+opsHtml+'</div>'
+      +controlsHtml(m,p.op,p)
+      +'<div class="grid2" style="margin-top:12px">'
+        +'<div class="field"><label>X, мм</label><div class="row sign-field">'+signBtn('x',p.xNeg)+'<input type="text" inputmode="decimal" data-f="x" value="'+esc(p.x)+'"></div></div>'
+        +'<div class="field"><label>Y, мм</label><div class="row sign-field">'+signBtn('y',p.yNeg)+'<input type="text" inputmode="decimal" data-f="y" value="'+esc(p.y)+'"></div></div>'
+      +'</div>'
+      +'<div class="grid2">'
+        +'<div class="field"><label>Z подхода</label><input type="text" inputmode="decimal" data-f="app" value="'+esc(p.app)+'"></div>'
+        +'<div class="field"><label>Z опускания</label><div class="row sign-field">'+signBtn('start',p.startNeg)+'<input type="text" inputmode="decimal" data-f="start" value="'+esc(p.start)+'"></div></div>'
+      +'</div>'
+      +'<p class="note" style="margin-top:0">Минус перед числом в X, Y или Z опускания — координата отрицательная.</p>'
+      +'<div class="grid2">'
+        +'<div class="field"><label>Подача F</label><input type="text" inputmode="decimal" data-f="feed" value="'+esc(p.feed)+'"></div>'
+        +'<div class="field"><label>Безопасная Z</label><input type="text" inputmode="decimal" data-f="safe" value="'+esc(p.safe)+'"></div>'
+      +'</div>'
+      +'</div>';
+  }).join('');
+}
+
+/* ---------- многоцелевое: программа ---------- */
+function genProgram(){
+  var msg=$('pointsMsg'); msg.className='hint'; msg.textContent='';
+  if(!S.points.length){msg.textContent='Добавьте хотя бы одну точку';msg.className='hint error';return;}
+  var m=S.machine, wcs=S.wcs, w=wNumOf(wcs), t=S.t;
+  var zeroNames={'Z':'ZERO Z PLOSKOST','X':'ZERO X TOREC','Y':'ZERO Y TOREC','D':'ZERO VNUTRENNIJ DIAMETR','D-':'ZERO NARUZHNIJ DIAMETR',M4X:'PAZ X',M4Y:'PAZ Y',M5X:'VYSTUP X',M5Y:'VYSTUP Y'};
+  var shortNames={'Z':'Z','X':'X','Y':'Y','D':'D VNUTR','D-':'D NARUZH',M4X:'PAZ X',M4Y:'PAZ Y',M5X:'VYSTUP X',M5Y:'VYSTUP Y'};
+  var nm=[]; S.points.forEach(function(p){var k=shortNames[p.op];if(nm.indexOf(k)<0)nm.push(k);});
+  var comment='OBNULENIE';
+  for(var ci=0;ci<nm.length;ci++){var cand=comment+(ci?', ':' ')+nm[ci];if(cand.length>60){comment+=' ...';break;}comment=cand;}
+
+  var safe0=parseNum(S.points[0].safe);
+  if(safe0===null){msg.textContent='Точка 1: укажите безопасную Z';msg.className='hint error';return;}
+
+  var lines=[];
+  lines.push('T'+t+'M06;');
+  lines.push('('+comment+');');
+  lines.push('');
+  lines.push(wcs+'G0G90;');
+  lines.push('G43Z'+dot(safe0)+'H'+t+';');
+
+  for(var i=0;i<S.points.length;i++){
+    var p=S.points[i], n='Точка '+(i+1)+': ';
+    var err=checkCtx(m,p.op,p);
+    if(err){msg.textContent=n+err;msg.className='hint error';return;}
+    var diam=isDiam(p.op), cycle=isCycle(p.op), ext=(p.op==='D-'||/^M5[XY]$/.test(p.op));
+    var xn=parseNum(p.x), yn=parseNum(p.y);
+    var x=Math.abs(xn||0), y=Math.abs(yn||0);
+    if(p.xNeg||(xn!==null&&xn<0))x=-x;
+    if(p.yNeg||(yn!==null&&yn<0))y=-y;
+    var num=needValue(m,p.op)?parseNum(p.val):null;
+    var val=(num===null)?null:Math.abs(num);
+    var signed=(val===null)?null:((p.neg||num<0)?-val:val);
+    var depth=needDepth(p.op)?parseNum(p.depth):null;
+    if(depth!==null)depth=Math.abs(depth);
+    if(!needValue(m,p.op)&&(diam||cycle)){msg.textContent=n+'укажите размер';msg.className='hint error';return;}
+    if(!needValue(m,p.op)&&p.op==='Z'&&m!=='renishaw'){/* не бывает */ }
+
+    var app=parseNum(p.app), feed=parseNum(p.feed), safe=parseNum(p.safe), z=parseNum(p.start);
+    if(app===null){msg.textContent=n+'укажите Z подхода';msg.className='hint error';return;}
+    if(feed===null||feed<=0){msg.textContent=n+'подача должна быть больше 0';msg.className='hint error';return;}
+    if(safe===null){msg.textContent=n+'укажите безопасную Z';msg.className='hint error';return;}
+    if(z===null){msg.textContent=n+'укажите Z опускания';msg.className='hint error';return;}
+    z=(p.startNeg||z<0)?-Math.abs(z):Math.abs(z);
+    if(!(app>z)){msg.textContent=n+'Z подхода ('+dot(app)+') должна быть выше Z опускания ('+dot(z)+')';msg.className='hint error';return;}
+
+    var probe, humanVal;
+    if(m==='haas'){probe=haasLine(p.op,w,(diam||cycle)?val:signed,depth)+';';humanVal=(diam||cycle)?val:signed;}
+    else if(m==='renishaw'){probe=renLine(p.op,w,p.neg,val,depth);humanVal=val;}
+    else if(cycle){probe=hexCycleLine(p.op,w,val,depth);humanVal=val;}
+    else {probe='G65 P9103 A91 W'+w+' '+hexTokens(p.op,signed,depth).join(' ')+';';humanVal=signed;}
+
+    lines.push('X'+dot(x)+'Y'+dot(y)+';');
+    lines.push('Z'+dot(app)+';');
+    lines.push('G1Z'+dot(z)+'F'+dot(feed)+';');
+    lines.push(probe);
+    lines.push('G0Z'+dot(safe)+';');
+    lines.push('('+zeroNames[p.op]+');');
+  }
+  lines.push('M0;');
+
+  S.code=lines.join('\n');
+  $('progCode').textContent=S.code;
+  $('progResultSub').textContent=MACHINE_NAMES[m]+' · T'+t+' · '+wcs+' · точек: '+S.points.length;
+  $('progMsg').textContent='';
+  go('progResult');
+}
+
+/* ---------- выравнивание стола ---------- */
+var GC_TBL_SIGN=1;
+function tblDms(d){
+  var a=Math.abs(d),g=Math.floor(a),mf=(a-g)*60,mi=Math.floor(mf),s=(mf-mi)*60;
+  return g+'° '+mi+"' "+s.toFixed(1)+'"';
+}
+function tblCalc(){
+  var box=$('tblRes'); if(!box)return;
+  var x1=parseNum($('t1x').value),z1=parseNum($('t1z').value),x2=parseNum($('t2x').value),z2=parseNum($('t2z').value);
+  if(x1===null||z1===null||x2===null||z2===null){box.innerHTML='<div class="hint">Введите числа в поля X и Z</div>';return;}
+  var dx=x2-x1,dz=z2-z1;
+  if(Math.abs(dx)<10){box.innerHTML='<div class="hint warn">Точки слишком близко по X (меньше 10 мм). Расставьте щуп дальше.</div>';return;}
+  var ang=Math.atan2(dx<0?-dz:dz,Math.abs(dx))*180/Math.PI, fix=-ang;
+  var absR=Math.round(Math.abs(fix)*1000)/1000, head;
+  if(absR===0){head='<div class="summary"><b>Стол уже параллелен оси X</b></div>';}
+  else{
+    var dir=(fix*GC_TBL_SIGN>=0)?'B+':'B−';
+    var full=(dir==='B+')?absR:Math.round((360-absR)*1000)/1000;
+    head='<div class="summary">Поверни стол по '+dir+' на <b>'+absR.toFixed(3)+'°</b> ('+full.toFixed(3)+')</div>';
+  }
+  box.innerHTML=head+'<p class="note">'+tblDms(fix)+' · ΔX '+dx.toFixed(3)+' · ΔZ '+dz.toFixed(3)+' · наклон '+ang.toFixed(3)+'°</p>';
+}
+
+/* ---------- ввод в полях (делегирование) ---------- */
+function ctxOf(el){
+  var card=el.closest('[data-pt]');
+  if(card)return {obj:pointById(card.getAttribute('data-pt')),card:card};
+  return {obj:S,card:$('paramBox')};
+}
+document.addEventListener('input',function(e){
+  var f=e.target.getAttribute&&e.target.getAttribute('data-f');
+  if(!f)return;
+  var c=ctxOf(e.target);
+  if(!c.obj)return;
+  c.obj[f]=e.target.value;
+  if(hasNeg(e.target.value)){markNeg(c.obj,f);paintSign(c);}
+  if(f==='val')syncDir(c);
+});
+/* минус, набранный в поле, переносим в знак, а в поле оставляем число */
+document.addEventListener('focusout',function(e){
+  var el=e.target;
+  if(!el||!el.getAttribute)return;
+  var f=el.getAttribute('data-f'); if(!f)return;
+  if(!hasNeg(el.value))return;
+  var c=ctxOf(el); if(!c.obj)return;
+  el.value=String(el.value).replace(/^\s*[\u2212\u2013\u2014\-]\s*/,'');
+  c.obj[f]=el.value;
+  markNeg(c.obj,f);
+  if(f==='val')syncDir(c);
+  paintSign(c);
+});
+document.addEventListener('click',function(e){
+  var s=e.target.closest?e.target.closest('[data-sign]'):null;
+  if(s){
+    var cs=ctxOf(s); if(!cs.obj)return;
+    var fs=s.getAttribute('data-sign');
+    if(fs==='x')cs.obj.xNeg=!cs.obj.xNeg;
+    else if(fs==='y')cs.obj.yNeg=!cs.obj.yNeg;
+    else if(fs==='start')cs.obj.startNeg=!cs.obj.startNeg;
+    paintSign(cs);
+    return;
+  }
+  var b=e.target.closest?e.target.closest('[data-dir]'):null;
+  if(!b)return;
+  var c=ctxOf(b); if(!c.obj)return;
+  c.obj.neg=b.getAttribute('data-dir')==='1';
+  if(c.card=== $('paramBox')){paramsRender();}
+  else{renderPoints();}
+});
+
+/* ---------- старт ---------- */
+(function init(){
+  var m=load('cncT_machine'); if(m&&MACHINE_NAMES[m])S.machine=m;
+  var w=load('cncT_wcs'); if(w)S.wcs=w;
+  var t=load('cncT_t'); if(t)S.t=t;
+  tblCalc();
+  // Telegram Mini App init
+  if(window.Telegram && window.Telegram.WebApp){
+    var tg=window.Telegram.WebApp;
+    document.body.classList.add('tg');
+    try{tg.expand();}catch(e){}
+    try{tg.ready();}catch(e){}
+    try{tg.setHeaderColor('#0f172a');}catch(e){}
+    try{tg.setBackgroundColor('#0f172a');}catch(e){}
+    try{tg.BackButton.onClick(tgBack);}catch(e){}
+    tgUpdateBack();
+  }
 })();
 </script>
-</head>
-<body style="background:#101215;color:#e7ecf3;font-family:sans-serif;text-align:center;padding:40px 20px">
-<p>Перенаправление...</p>
-<p><a href="https://cnc-helper-tg-tcmh2z-preview.freebuff.site" style="color:#4b90d0">Открыть приложение</a></p>
 </body>
 </html>
