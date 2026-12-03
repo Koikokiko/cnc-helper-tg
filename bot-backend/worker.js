@@ -81,4 +81,21 @@ async function callback(chat,msg,data,s,env){if(data==="restart"){await start(ch
  if(data==="addpoint"){s.step="pointop";await stateSet(chat,s,env);await askNext(chat,s,env,msg);return;}
  if(data==="copy"){await say(chat,"Код отображается выше. Нажмите и удерживайте сообщение, чтобы скопировать.");return;}
 }
-export default {async fetch(req,env){globalThis.BOT_TOKEN=env.BOT_TOKEN;if(req.method==="GET")return new Response("CNC Helper bot webhook is running");if(req.method!=="POST")return new Response("Method not allowed",{status:405});if(req.headers.get("X-Telegram-Bot-Api-Secret-Token")!==env.WEBHOOK_SECRET)return new Response("Forbidden",{status:403});let update;try{update=await req.json();}catch{return new Response("Bad Request",{status:400});}const msg=update.message,cb=update.callback_query,chat=msg?.chat?.id??cb?.message?.chat?.id;if(!chat)return new Response("ok");let s=await stateGet(chat,env);try{if(cb){await tg("answerCallbackQuery",{callback_query_id:cb.id});await callback(chat,cb.message.message_id,cb.data,s,env);}else if(msg?.text){await handleText(chat,msg.text,s,env);}}catch(e){await say(chat,"Ошибка: "+(e?.message||"не удалось обработать запрос")+". Проверьте ввод или начните заново: /start");}return new Response("ok");}};
+export default {async fetch(req,env){globalThis.BOT_TOKEN=env.BOT_TOKEN;
+  const url=new URL(req.url);
+  // One-tap setup page: it can only register this Worker URL and never reveals either secret.
+  if(url.pathname==="/setup-webhook"&&req.method==="GET"){
+    return new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>CNC Helper — подключение</title><main style="font:16px system-ui;max-width:520px;margin:12vh auto;padding:24px"><h2>CNC Helper</h2><p>Подключить Telegram к этому Worker?</p><p>Токены останутся в Cloudflare и не будут показаны.</p><form method="post"><button style="font:inherit;padding:12px 18px">Подключить Telegram</button></form></main>`,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
+  }
+  if(url.pathname==="/setup-webhook"&&req.method==="POST"){
+    if(!env.BOT_TOKEN||!env.WEBHOOK_SECRET)return new Response("В Cloudflare не заданы BOT_TOKEN или WEBHOOK_SECRET.",{status:500});
+    if(!/^[A-Za-z0-9_-]{1,256}$/.test(env.WEBHOOK_SECRET))return new Response("WEBHOOK_SECRET должен содержать только латинские буквы, цифры, дефис и подчёркивание (1–256 символов).",{status:400});
+    try{
+      const response=await fetch("https://api.telegram.org/bot"+env.BOT_TOKEN+"/setWebhook",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:url.origin+"/",secret_token:env.WEBHOOK_SECRET,allowed_updates:["message","callback_query"]})});
+      const result=await response.json();
+      if(!result.ok)return new Response("Telegram не принял настройку: "+(result.description||"неизвестная ошибка"),{status:502,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store"}});
+      return new Response("Готово. Telegram подключён к CNC Helper Worker.",{headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store"}});
+    }catch(e){return new Response("Не удалось связаться с Telegram API.",{status:502});}
+  }
+  if(url.pathname==="/setup-webhook")return new Response("Method not allowed",{status:405,headers:{Allow:"GET, POST"}});
+if(req.method==="GET")return new Response("CNC Helper bot webhook is running");if(req.method!=="POST")return new Response("Method not allowed",{status:405});if(req.headers.get("X-Telegram-Bot-Api-Secret-Token")!==env.WEBHOOK_SECRET)return new Response("Forbidden",{status:403});let update;try{update=await req.json();}catch{return new Response("Bad Request",{status:400});}const msg=update.message,cb=update.callback_query,chat=msg?.chat?.id??cb?.message?.chat?.id;if(!chat)return new Response("ok");let s=await stateGet(chat,env);try{if(cb){await tg("answerCallbackQuery",{callback_query_id:cb.id});await callback(chat,cb.message.message_id,cb.data,s,env);}else if(msg?.text){await handleText(chat,msg.text,s,env);}}catch(e){await say(chat,"Ошибка: "+(e?.message||"не удалось обработать запрос")+". Проверьте ввод или начните заново: /start");}return new Response("ok");}};
