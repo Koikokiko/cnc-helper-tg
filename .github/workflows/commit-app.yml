@@ -1,0 +1,27 @@
+name: Commit full app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download app
+        run: |
+          curl -sL -o index.html https://cnc-helper-tg-tcmh2z-preview.freebuff.site
+          ls -la index.html
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git add index.html
+          git diff --cached --quiet || git commit -m "Update index.html with full app"
+          git push
