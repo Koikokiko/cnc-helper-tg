@@ -44,7 +44,7 @@ function wcsKb(m){const a=[["G54","G55","G56"],["G57","G58","G59"]].map(r=>r.map
 function opPrompt(s){const o=s.op,m=s.machine;if(!needValue(m,o))return "Renishaw выполнит касание автоматически.";return o==="D"?"Введите внутренний диаметр, мм":o==="D-"?"Введите наружный диаметр, мм":isCycle(o)?"Введите размер паза / выступа, мм":o==="Z"?(m==="haas"?"Введите расстояние касания по Z, мм":"Введите Z над деталью, мм"):"Введите значение по "+o+", мм";}
 async function askNext(chat,s,env,editMsg){let text="",keyboard=null;
   const machine=s.machine?MACHINES[s.machine].toUpperCase()+" · "+CYCLES[s.machine]:"";
-  if(s.step==="home"){text=screen("00","ГЛАВНОЕ МЕНЮ","<b>СИСТЕМА ОБНУЛЕНИЯ</b>"+NL+"Выберите режим работы.");keyboard=home(s);}
+  if(s.step==="home"){text=screen("00","ОБНУЛЕНИЕ ЧПУ","Выберите режим работы.");keyboard=home(s);}
   else if(s.step==="machine"){text=screen("01","ВЫБОР СТАНКА","Выберите станок.");keyboard=machineKb();}
   else if(s.step==="op"){text=screen("02","ВЫБОР ОПЕРАЦИИ","Выберите операцию.");keyboard=opsKb();}
   else if(s.step==="wcs"){text=screen("02","СИСТЕМА КООРДИНАТ","Выберите рабочую систему.");keyboard=wcsKb(s.machine);}
@@ -87,6 +87,32 @@ async function callback(chat,msg,data,s,env){if(data==="restart"){await start(ch
 }
 export default {async fetch(req,env){globalThis.BOT_TOKEN=env.BOT_TOKEN;
   const url=new URL(req.url);
+  // Protected bot profile setup: name, descriptions and command menu.
+  if(url.pathname==="/setup-profile"&&req.method==="GET"){
+    return new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>CNC Helper — профиль</title><main style="font:16px system-ui;max-width:520px;margin:12vh auto;padding:24px"><h2>CNC Helper</h2><p>Обновить название и описание бота для режима обнуления ЧПУ.</p><button id="go" style="font:inherit;padding:12px 18px">Обновить профиль бота</button><p id="status"></p></main><script>document.getElementById("go").onclick=async()=>{const secret=prompt("Введи сохранённый WEBHOOK_SECRET из iPhone Паролей");if(!secret)return;const s=document.getElementById("status");s.textContent="Обновляем…";try{const r=await fetch(location.pathname,{method:"POST",headers:{"X-Setup-Secret":secret}});s.textContent=await r.text()}catch(e){s.textContent="Ошибка соединения. Попробуй ещё раз."}};</script>`,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
+  }
+  if(url.pathname==="/setup-profile"&&req.method==="POST"){
+    if(!env.WEBHOOK_SECRET||req.headers.get("X-Setup-Secret")!==env.WEBHOOK_SECRET)return new Response("Неверный секрет. Настройка отклонена.",{status:403,headers:{"cache-control":"no-store"}});
+    if(!env.BOT_TOKEN)return new Response("В Cloudflare не задан BOT_TOKEN.",{status:500});
+    const base="https://api.telegram.org/bot"+env.BOT_TOKEN+"/";
+    const calls=[
+      ["setMyName",{name:"CNC Helper — Обнуление"}],
+      ["setMyDescription",{description:"Бот для обнуления станка ЧПУ. Выберите станок и операцию, задайте необходимые параметры — получите готовую команду G-кода."}],
+      ["setMyShortDescription",{short_description:"Обнуление станка ЧПУ. Выбор станка, операции и готовая команда G-кода."}],
+      ["setMyCommands",{commands:[{command:"start",description:"Открыть меню обнуления"},{command:"menu",description:"Вернуться в меню"},{command:"cancel",description:"Начать заново"}]}]
+    ];
+    try{
+      const results=[];
+      for(const [method,body] of calls){
+        const response=await fetch(base+method,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
+        const result=await response.json();
+        results.push({method,ok:!!result.ok,description:result.description||""});
+        if(!result.ok)return new Response("Не удалось выполнить "+method+": "+(result.description||"ошибка Telegram"),{status:502,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store"}});
+      }
+      return new Response("Готово. Название, описание и команды бота обновлены. Фото профиля нужно отдельно установить через BotFather.",{headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store"}});
+    }catch(e){return new Response("Не удалось связаться с Telegram API.",{status:502});}
+  }
+  if(url.pathname==="/setup-profile")return new Response("Method not allowed",{status:405,headers:{Allow:"GET, POST"}});
   // Protected Telegram command-menu setup. The secret is entered locally and sent only to this Worker over HTTPS.
   if(url.pathname==="/setup-commands"&&req.method==="GET"){
     return new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>CNC Helper — команды</title><main style="font:16px system-ui;max-width:520px;margin:12vh auto;padding:24px"><h2>CNC Helper</h2><p>Добавить команды в меню Telegram.</p><button id="go" style="font:inherit;padding:12px 18px">Показать команды в Telegram</button><p id="status"></p></main><script>document.getElementById("go").onclick=async()=>{const secret=prompt("Введи сохранённый WEBHOOK_SECRET из iPhone Паролей");if(!secret)return;const s=document.getElementById("status");s.textContent="Настраиваем…";try{const r=await fetch(location.pathname,{method:"POST",headers:{"X-Setup-Secret":secret}});s.textContent=await r.text()}catch(e){s.textContent="Ошибка соединения. Попробуй ещё раз."}};</script>`,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
