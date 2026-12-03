@@ -23,19 +23,6 @@ jobs:
       - name: Install Wrangler
         run: npm install --global wrangler@4
 
-      - name: Set Worker secrets
-        working-directory: bot-backend
-        env:
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          test -n "$BOT_TOKEN" || (echo "Missing GitHub secret BOT_TOKEN" && exit 1)
-          test -n "$WEBHOOK_SECRET" || (echo "Missing GitHub secret WEBHOOK_SECRET" && exit 1)
-          printf '%s' "$BOT_TOKEN" | wrangler secret put BOT_TOKEN --config wrangler.toml
-          printf '%s' "$WEBHOOK_SECRET" | wrangler secret put WEBHOOK_SECRET --config wrangler.toml
-
       - name: Deploy Worker
         working-directory: bot-backend
         env:
