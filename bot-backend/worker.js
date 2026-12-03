@@ -51,8 +51,9 @@ async function askNext(chat,s,env,editMsg){let text="",keyboard=null;
   else if(s.step==="multihead"){text="Выберите систему координат:";keyboard=wcsKb(s.machine);}
   else if(s.step==="pointop"){text="Точка "+(s.points.length+1)+": выберите операцию";keyboard=opsKb();}
   else if(s.step==="pointdir"){text="Точка "+s.points.length+": выберите сторону подъезда щупа по "+s.op+".";keyboard=kb([[btn("Направление +","dir:0"),btn("Направление −","dir:1")],...back(s)]);}
-  else if(s.step==="pointfield"){const v=num(text);if(v===null){await say(chat,"Введите корректное число.");return;}const p=s.points[s.points.length-1],f=(s.fields||[]).concat(["x","y","app","start","feed","safe"])[s.fieldIndex];p[f]=String(v);s.fieldIndex++;await nextPointField(chat,s,env);return;}
- else if(s.step==="table"){text=s.prompt;keyboard=kb(back(s));}
+  else if(s.step==="pointfield"){text=s.prompt;keyboard=kb(back(s));}
+  else if(s.step==="multiresult"){text="Готовая программа\n"+s.code;keyboard=kb([[btn("Добавить точку","addpoint")],[btn("Новая программа","restart")]]);}
+  else if(s.step==="table"){text=s.prompt;keyboard=kb(back(s));}
   if(editMsg)await edit(chat,editMsg,text,keyboard);else await say(chat,text,keyboard);
 }
 async function start(chat,s,env){s={step:"home",flow:"single",points:[],machine:null,op:"Z",wcs:"G54"};await stateSet(chat,s,env);await askNext(chat,s,env);}
@@ -64,7 +65,7 @@ function multiBuild(s){const t=s.t,w=wNumOf(s.wcs),m=s.machine;const names={Z:"Z
 async function handleText(chat,text,s,env){if(text==="/start"||text==="/menu"){await start(chat,s,env);return;}if(text==="/cancel"){await start(chat,s,env);return;}
  if(s.step==="value"){const v=num(text);if(needValue(s.machine,s.op)&&v===null){await say(chat,"Введите корректное число (можно с запятой).");return;}s.val=String(v??"");if(!needDir(s.machine,s.op))s.neg=fixedNeg(s.machine,s.op)||(v!==null&&v<0);if(needDepth(s.op))s.step="depth";else{const e=validate(s.machine,s.op,s);if(e){await say(chat,e);return;}buildSingle(s);} }
  else if(s.step==="depth"){const v=num(text);if(v===null||Math.abs(v)===0){await say(chat,"Отпуск зонда должен быть больше нуля.");return;}s.depth=String(Math.abs(v));const e=validate(s.machine,s.op,s);if(e){await say(chat,e);return;}buildSingle(s);}
- else if(s.step==="pointfield"){const v=num(text);if(v===null){await say(chat,"Введите корректное число.");return;}const p=s.points[s.points.length-1],f=s.fields[s.fieldIndex];p[f]=String(v);s.fieldIndex++;await nextPointField(chat,s,env);return;}
+ else if(s.step==="pointfield"){const v=num(text);if(v===null){await say(chat,"Введите корректное число.");return;}const p=s.points[s.points.length-1],f=(s.fields||[]).concat(["x","y","app","start","feed","safe"])[s.fieldIndex];p[f]=String(v);s.fieldIndex++;await nextPointField(chat,s,env);return;}
  else if(s.step==="table"){const v=num(text);if(v===null){await say(chat,"Введите корректное число.");return;}s.table[s.fieldIndex]=v;s.fieldIndex++;if(s.fieldIndex<4){s.prompt=["Точка 1 — X, мм","Точка 1 — Z, мм","Точка 2 — X, мм","Точка 2 — Z, мм"][s.fieldIndex];await stateSet(chat,s,env);await askNext(chat,s,env);return;}const [x1,z1,x2,z2]=s.table,dx=x2-x1,dz=z2-z1;if(Math.abs(dx)<10)s.prompt="Точки слишком близко по X (меньше 10 мм). Начните заново.";else{const ang=Math.atan2(dx<0?-dz:dz,Math.abs(dx))*180/Math.PI,fix=-ang,absR=Math.round(Math.abs(fix)*1000)/1000,dir=fix>=0?"B+":"B−",full=dir==="B+"?absR:Math.round((360-absR)*1000)/1000;s.prompt=(absR===0?"Стол уже параллелен оси X":"Поверни стол по "+dir+" на "+absR.toFixed(3)+"° ("+full.toFixed(3)+")")+"\nНаклон "+ang.toFixed(3)+"° · ΔX "+dx.toFixed(3)+" · ΔZ "+dz.toFixed(3);}s.step="table";await stateSet(chat,s,env);await askNext(chat,s,env);return;}
  else {await say(chat,"Используйте кнопки для продолжения или /start для начала.");return;}
  await stateSet(chat,s,env);await askNext(chat,s,env);
