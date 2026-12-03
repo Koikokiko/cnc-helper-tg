@@ -41,23 +41,23 @@ function back(s){return [[btn("Назад","back"),btn("Начать занов�
 function machineKb(){return kb([[btn("Hexagon","machine:hexagon")],[btn("Renishaw","machine:renishaw")],[btn("Haas","machine:haas")],...back()]);}
 function opsKb(){return kb([[btn("Верх детали","op:Z")],[btn("Бок по X","op:X"),btn("Бок по Y","op:Y")],[btn("Отверстие","op:D"),btn("Бобышка","op:D-")],[btn("Паз X","op:M4X"),btn("Паз Y","op:M4Y")],[btn("Выступ X","op:M5X"),btn("Выступ Y","op:M5Y")],...back()]);}
 function wcsKb(m){const a=[["G54","G55","G56"],["G57","G58","G59"]].map(r=>r.map(w=>btn(w,"wcs:"+w)));if(m==="haas")a.push([btn("G154 P1","wcs:G154P1"),btn("G154 P2","wcs:G154P2"),btn("G154 P3","wcs:G154P3")]);a.push(...back());return kb(a);}
-function opPrompt(s){const o=s.op,m=s.machine;let t=OPS[o]+"\nСтанок: "+MACHINES[m]+" · "+CYCLES[m];if(needValue(m,o))t+="\n"+(o==="D"?"Внутренний диаметр, мм":o==="D-"?"Наружный диаметр, мм":isCycle(o)?"Размер паза / выступа, мм":o==="Z"?(m==="haas"?"Расстояние касания по Z, мм":"Введите Z над деталью, мм"):"Значение по "+o+", мм");if(!needValue(m,o))t+="\nЗначение не нужно: Renishaw сам выполняет касание.";return t;}
+function opPrompt(s){const o=s.op,m=s.machine;if(!needValue(m,o))return "Renishaw выполнит касание автоматически.";return o==="D"?"Введите внутренний диаметр, мм":o==="D-"?"Введите наружный диаметр, мм":isCycle(o)?"Введите размер паза / выступа, мм":o==="Z"?(m==="haas"?"Введите расстояние касания по Z, мм":"Введите Z над деталью, мм"):"Введите значение по "+o+", мм";}
 async function askNext(chat,s,env,editMsg){let text="",keyboard=null;
   const machine=s.machine?MACHINES[s.machine].toUpperCase()+" · "+CYCLES[s.machine]:"";
   if(s.step==="home"){text=screen("00","ГЛАВНОЕ МЕНЮ","<b>СИСТЕМА ОБНУЛЕНИЯ</b>"+NL+"Выберите режим работы.");keyboard=home(s);}
   else if(s.step==="machine"){text=screen("01","ВЫБОР СТАНКА","Выберите станок.");keyboard=machineKb();}
-  else if(s.step==="op"){text=screen("02","ВЫБОР ОПЕРАЦИИ","<code>"+escHtml(machine)+"</code>"+NL+"Выберите операцию.");keyboard=opsKb();}
-  else if(s.step==="wcs"){text=screen("02","СИСТЕМА КООРДИНАТ","<code>"+escHtml(machine)+"</code>"+NL+"Выберите систему координат.");keyboard=wcsKb(s.machine);}
-  else if(s.step==="value"){text=screen("03",OPS[s.op].toUpperCase(),"<code>"+escHtml(machine)+"</code>"+NL+NL+escHtml(opPrompt(s)));if(needDir(s.machine,s.op)&&!fixedNeg(s.machine,s.op))keyboard=kb([[btn("＋  Направление +","dir:0"),btn("－  Направление −","dir:1")],...back(s)]);else keyboard=kb(back(s));}
-  else if(s.step==="depth"){text=screen("04","ОТПУСК ЗОНДА","<b>"+escHtml(s.op==="D-"?"Отпуск за деталь":"Отпуск за край")+"</b>"+NL+"Введите значение в миллиметрах, больше нуля.");keyboard=kb(back(s));}
+  else if(s.step==="op"){text=screen("02","ВЫБОР ОПЕРАЦИИ","Выберите операцию.");keyboard=opsKb();}
+  else if(s.step==="wcs"){text=screen("02","СИСТЕМА КООРДИНАТ","Выберите рабочую систему.");keyboard=wcsKb(s.machine);}
+  else if(s.step==="value"){text=screen("03",OPS[s.op].toUpperCase(),"<b>"+escHtml(opPrompt(s))+"</b>");if(needDir(s.machine,s.op)&&!fixedNeg(s.machine,s.op))keyboard=kb([[btn("Направление +","dir:0"),btn("Направление −","dir:1")],...back(s)]);else keyboard=kb(back(s));}
+  else if(s.step==="depth"){text=screen("04","ОТПУСК ЗОНДА","<b>Введите отпуск зонда, мм</b>"+NL+"Больше нуля.");keyboard=kb(back(s));}
   else if(s.step==="result"){text=screen("05","ГОТОВАЯ КОМАНДА","<pre>"+escHtml(s.code)+"</pre>"+NL+"<code>"+escHtml(MACHINES[s.machine]+" · "+s.wcs+" · "+OPS[s.op])+"</code>");keyboard=kb([[btn("Скопировать код","copy")],[btn("Новое обнуление","restart")]]);}
   else if(s.step==="probe"){text=screen("02","ВЫБОР ЩУПА","Выберите щуп.");keyboard=kb(Object.keys(PROBES).filter(t=>PROBES[t].includes(s.machine)).map(t=>[btn("T"+t,"probe:"+t)]).concat(back(s)));}
-  else if(s.step==="multihead"){text=screen("03","СИСТЕМА КООРДИНАТ","Щуп: <b>T"+escHtml(s.t)+"</b>"+NL+"Выберите рабочую систему координат:");keyboard=wcsKb(s.machine);}
-  else if(s.step==="pointop"){text=screen("04","ОПЕРАЦИЯ · ТОЧКА "+(s.points.length+1),"<code>"+escHtml(machine)+"</code>"+NL+"Выберите операцию для новой точки:");keyboard=opsKb();}
+  else if(s.step==="multihead"){text=screen("03","СИСТЕМА КООРДИНАТ","Выберите рабочую систему.");keyboard=wcsKb(s.machine);}
+  else if(s.step==="pointop"){text=screen("04","ТОЧКА "+(s.points.length+1),"Выберите операцию.");keyboard=opsKb();}
   else if(s.step==="pointdir"){text=screen("05","НАПРАВЛЕНИЕ","Точка "+s.points.length+" · ось "+escHtml(s.op)+NL+"Выберите сторону подхода щупа:");keyboard=kb([[btn("＋  Направление +","dir:0"),btn("－  Направление −","dir:1")],...back(s)]);}
-  else if(s.step==="pointfield"){text=screen("05","ПАРАМЕТР ТОЧКИ",escHtml(s.prompt));keyboard=kb(back(s));}
+  else if(s.step==="pointfield"){text=screen("05","ТОЧКА "+s.points.length,"<b>"+escHtml(s.prompt)+"</b>");keyboard=kb(back(s));}
   else if(s.step==="multiresult"){text=screen("06","ПРОГРАММА ГОТОВА","<pre>"+escHtml(s.code)+"</pre>");keyboard=kb([[btn("Добавить точку","addpoint")],[btn("Новая программа","restart")]]);}
-  else if(s.step==="table"){text=screen("02","ВЫРАВНИВАНИЕ СТОЛА",escHtml(s.prompt));keyboard=kb(back(s));}
+  else if(s.step==="table"){text=screen("02","ВЫРАВНИВАНИЕ СТОЛА","<b>"+escHtml(s.prompt)+"</b>");keyboard=kb(back(s));}
   if(editMsg)await edit(chat,editMsg,text,keyboard);else await say(chat,text,keyboard);
 }
 async function start(chat,s,env){s={step:"home",flow:"single",points:[],machine:null,op:"Z",wcs:"G54"};await stateSet(chat,s,env);await askNext(chat,s,env);}
