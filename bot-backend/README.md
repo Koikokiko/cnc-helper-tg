@@ -41,3 +41,34 @@ Webhook backend для Telegram-бота. Mini App и Google Drive/cloud repo н
 
 ## Безопасность
 Не присылайте токен бота в чат и не добавляйте его в Git. Устанавливайте его только как secret в Cloudflare.
+
+
+## Автоматический деплой через GitHub Actions
+
+Добавлен workflow `.github/workflows/deploy-telegram-worker.yml`. Он запускается вручную из Actions или автоматически при изменениях в `bot-backend/` на `main`.
+
+Перед первым запуском владелец аккаунта должен один раз подготовить Cloudflare и GitHub secrets:
+
+1. В Cloudflare создать KV namespace с названием, например, `BOT_STATE`. Скопировать его Namespace ID.
+2. Создать Cloudflare API Token с правами на Workers Scripts:Edit, Workers KV Storage:Edit и Account Settings:Read для нужного аккаунта. Скопировать Account ID.
+3. В GitHub открыть Settings → Secrets and variables → Actions → New repository secret и добавить:
+   - `CLOUDFLARE_API_TOKEN` — API Token Cloudflare;
+   - `CLOUDFLARE_ACCOUNT_ID` — Account ID Cloudflare;
+   - `BOT_STATE_KV_ID` — Namespace ID KV;
+   - `BOT_TOKEN` — токен Telegram-бота от BotFather;
+   - `WEBHOOK_SECRET` — случайная длинная строка (не менее 32 символов).
+4. Открыть GitHub → Actions → Deploy Telegram bot Worker → Run workflow.
+
+Workflow подставляет KV ID в конфигурацию только во время сборки и устанавливает BOT_TOKEN / WEBHOOK_SECRET как Cloudflare Worker secrets. Секреты не записываются в репозиторий.
+
+После успешного деплоя Cloudflare покажет адрес Worker вида `https://cnc-helper-telegram-bot.<account-subdomain>.workers.dev`. Webhook Telegram пока нужно установить отдельно, подставив адрес Worker и тот же WEBHOOK_SECRET в команду:
+
+```bash
+curl -X POST "https://api.telegram.org/bot< BOT_TOKEN >/setWebhook" \
+  -d "url=https://<WORKER_URL>/" \
+  -d "secret_token=<WEBHOOK_SECRET>"
+```
+
+В команде замените заполнители локально. Не публикуйте её с настоящим BOT_TOKEN или WEBHOOK_SECRET и не отправляйте их в чат.
+
+После установки webhook проверьте ответ Telegram методом `getWebhookInfo`. Не запускайте проверку G-code на подключённом станке до отдельного приёмочного тестирования всех сценариев.
