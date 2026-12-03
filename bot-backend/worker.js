@@ -85,9 +85,10 @@ export default {async fetch(req,env){globalThis.BOT_TOKEN=env.BOT_TOKEN;
   const url=new URL(req.url);
   // One-tap setup page: it can only register this Worker URL and never reveals either secret.
   if(url.pathname==="/setup-webhook"&&req.method==="GET"){
-    return new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>CNC Helper — подключение</title><main style="font:16px system-ui;max-width:520px;margin:12vh auto;padding:24px"><h2>CNC Helper</h2><p>Подключить Telegram к этому Worker?</p><p>Токены останутся в Cloudflare и не будут показаны.</p><form method="post"><button style="font:inherit;padding:12px 18px">Подключить Telegram</button></form></main>`,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
+    return new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>CNC Helper — подключение</title><main style="font:16px system-ui;max-width:520px;margin:12vh auto;padding:24px"><h2>CNC Helper</h2><p>Для защиты введи сохранённый в iPhone пароль WEBHOOK_SECRET. Он отправится только этому Worker по HTTPS и не попадёт в адресную строку.</p><button id="go" style="font:inherit;padding:12px 18px">Подключить Telegram</button><p id="status"></p></main><script>document.getElementById("go").onclick=async()=>{const secret=prompt("Введи свой WEBHOOK_SECRET из iPhone Паролей");if(!secret)return;const s=document.getElementById("status");s.textContent="Подключаем…";try{const r=await fetch(location.pathname,{method:"POST",headers:{"X-Setup-Secret":secret}});s.textContent=await r.text()}catch(e){s.textContent="Ошибка соединения. Попробуй ещё раз."}};</script>`,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
   }
   if(url.pathname==="/setup-webhook"&&req.method==="POST"){
+    if(req.headers.get("X-Setup-Secret")!==env.WEBHOOK_SECRET)return new Response("Неверный секрет. Подключение отклонено.",{status:403});
     if(!env.BOT_TOKEN||!env.WEBHOOK_SECRET)return new Response("В Cloudflare не заданы BOT_TOKEN или WEBHOOK_SECRET.",{status:500});
     if(!/^[A-Za-z0-9_-]{1,256}$/.test(env.WEBHOOK_SECRET))return new Response("WEBHOOK_SECRET должен содержать только латинские буквы, цифры, дефис и подчёркивание (1–256 символов).",{status:400});
     try{
