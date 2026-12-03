@@ -23,17 +23,6 @@ jobs:
       - name: Install Wrangler
         run: npm install --global wrangler@4
 
-      - name: Configure KV namespace
-        working-directory: bot-backend
-        env:
-          BOT_STATE_KV_ID: ${{ secrets.BOT_STATE_KV_ID }}
-        run: |
-          if [ -z "$BOT_STATE_KV_ID" ]; then
-            echo "Missing GitHub secret BOT_STATE_KV_ID"
-            exit 1
-          fi
-          sed -i "s/REPLACE_WITH_KV_NAMESPACE_ID/$BOT_STATE_KV_ID/" wrangler.toml
-
       - name: Set Worker secrets
         working-directory: bot-backend
         env:
