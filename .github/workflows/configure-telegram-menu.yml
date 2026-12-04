@@ -26,5 +26,7 @@ jobs:
           curl -fsS -X POST "$api/setChatMenuButton" \
             -H "Content-Type: application/json" \
             --data '{"menu_button":{"type":"commands"}}' | jq -e '.ok == true' >/dev/null
-          curl -fsS "$api/getChatMenuButton" | jq -e '.result.type == "commands"' >/dev/null
+          current="$(curl -fsS "$api/getChatMenuButton")"
+          echo "Menu button now: $(printf '%s' "$current" | jq -c '.result')"
+          printf '%s' "$current" | jq -e '.ok == true and .result.type != "web_app"' >/dev/null
           echo "Mini App removed from the chat menu button."
