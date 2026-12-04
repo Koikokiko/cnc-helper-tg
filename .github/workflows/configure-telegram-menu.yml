@@ -1,8 +1,9 @@
-name: Configure Telegram Mini App menu
+name: Configure Telegram bot menu
 
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -11,7 +12,7 @@ jobs:
   configure-menu:
     runs-on: ubuntu-latest
     steps:
-      - name: Configure Telegram bot menu button
+      - name: Keep the chat menu button as the command list (no Mini App)
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
@@ -21,10 +22,9 @@ jobs:
             exit 1
           fi
 
-          response="$(curl -fsS \
-            -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setChatMenuButton" \
+          api="https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}"
+          curl -fsS -X POST "$api/setChatMenuButton" \
             -H "Content-Type: application/json" \
-            --data '{"menu_button":{"type":"web_app","text":"Открыть CNC Helper","web_app":{"url":"https://koikokiko.github.io/cnc-helper-tg/?source=menu&v=20261204-2"}}}')"
-
-          printf '%s' "$response" | jq -e '.ok == true' >/dev/null
-          echo "Telegram Mini App menu button configured with refreshed URL."
+            --data '{"menu_button":{"type":"commands"}}' | jq -e '.ok == true' >/dev/null
+          curl -fsS "$api/getChatMenuButton" | jq -e '.result.type == "commands"' >/dev/null
+          echo "Mini App removed from the chat menu button."

@@ -25,7 +25,7 @@ ID пространства KV записан в `wrangler.toml`.
 
 Страницы настройки на адресе Worker (требуют `WEBHOOK_SECRET`): `/setup-webhook`, `/setup-profile`, `/setup-commands`.
 
-Кнопку меню с мини-приложением настраивает `.github/workflows/configure-telegram-menu.yml` (секрет GitHub `TELEGRAM_BOT_TOKEN`).
+Мини-приложение в меню чата не добавляется: `.github/workflows/configure-telegram-menu.yml` оставляет кнопку меню списком команд (секрет GitHub `TELEGRAM_BOT_TOKEN`).
 Мини-приложение публикуется стандартной сборкой GitHub Pages из ветки `main`.
 
 ## Безопасность
