@@ -368,6 +368,8 @@ function markNeg(o,f){
   else if(f==='x')o.xNeg=true;
   else if(f==='y')o.yNeg=true;
   else if(f==='start')o.startNeg=true;
+  else if(f==='app')o.appNeg=true;
+  else if(f==='safe')o.safeNeg=true;
 }
 function signBtn(f,neg){
   return '<button type="button" class="sign-btn'+(neg?' active':'')+'" data-sign="'+f+'" aria-label="Сменить знак">'+(neg?'−':'+')+'</button>';
@@ -376,11 +378,12 @@ function paintSign(c){
   if(!c||!c.card||!c.obj)return;
   c.card.querySelectorAll('[data-sign]').forEach(function(b){
     var f=b.getAttribute('data-sign');
-    var neg=(f==='x')?!!c.obj.xNeg:(f==='y')?!!c.obj.yNeg:!!c.obj.startNeg;
+    var neg=!!c.obj[f+'Neg'];
     b.classList.toggle('active',neg);
     b.textContent=neg?'−':'+';
   });
 }
+function signedNum(raw,neg){var n=parseNum(raw);if(n===null)return null;return (neg||n<0)?-Math.abs(n):Math.abs(n);}
 function syncDir(c){
   if(!c||!c.card||!c.obj)return;
   c.card.querySelectorAll('[data-dir]').forEach(function(b){
@@ -703,8 +706,8 @@ function addPoint(){
     id:'p'+Date.now()+Math.random().toString(16).slice(2),
     op:'Z', val:'', neg:fixedNeg(S.machine,'Z'), depth:'10',
     x:'0', y:'0', xNeg:false, yNeg:false,
-    app:l?l.app:'50', start:up[0], startNeg:up[1], alt:low[0], altNeg:low[1],
-    feed:l?l.feed:'500', safe:l?l.safe:'200'
+    app:l?l.app:'50', appNeg:l?!!l.appNeg:false, start:up[0], startNeg:up[1], alt:low[0], altNeg:low[1],
+    feed:l?l.feed:'500', safe:l?l.safe:'200', safeNeg:l?!!l.safeNeg:false
   });
   renderPoints();
 }
@@ -740,13 +743,13 @@ function renderPoints(){
         +'<div class="field"><label>Y, мм</label><div class="row sign-field">'+signBtn('y',p.yNeg)+'<input type="text" inputmode="decimal" data-f="y" value="'+esc(p.y)+'"></div></div>'
       +'</div>'
       +'<div class="grid2">'
-        +'<div class="field"><label>Z подхода</label><input type="text" inputmode="decimal" data-f="app" value="'+esc(p.app)+'"></div>'
+        +'<div class="field"><label>Z подхода</label><div class="row sign-field">'+signBtn('app',p.appNeg)+'<input type="text" inputmode="decimal" data-f="app" value="'+esc(p.app)+'"></div></div>'
         +'<div class="field"><label>Z опускания</label><div class="row sign-field">'+signBtn('start',p.startNeg)+'<input type="text" inputmode="decimal" data-f="start" value="'+esc(p.start)+'"></div></div>'
       +'</div>'
-      +'<p class="note" style="margin-top:0">Минус перед числом в X, Y или Z опускания — координата отрицательная.</p>'
+      +'<p class="note" style="margin-top:0">Знак «−» слева в поле — координата отрицательная.</p>'
       +'<div class="grid2">'
         +'<div class="field"><label>Подача F</label><input type="text" inputmode="decimal" data-f="feed" value="'+esc(p.feed)+'"></div>'
-        +'<div class="field"><label>Безопасная Z</label><input type="text" inputmode="decimal" data-f="safe" value="'+esc(p.safe)+'"></div>'
+        +'<div class="field"><label>Безопасная Z</label><div class="row sign-field">'+signBtn('safe',p.safeNeg)+'<input type="text" inputmode="decimal" data-f="safe" value="'+esc(p.safe)+'"></div></div>'
       +'</div>'
       +'</div>';
   }).join('');
@@ -763,7 +766,7 @@ function genClick(){
   if(S.points.length<2||progChecked){genProgram();progUnconfirm();return;}
   function sg(raw,neg){var r=String(raw).trim().replace(/^[\u2212\u2013\u2014\-]\s*/,'');return (neg||hasNeg(raw)?'-':'')+r;}
   var rows=S.points.map(function(p,i){
-    return 'Точка '+(i+1)+' ('+OPS[p.op].title+'): X'+sg(p.x,p.xNeg)+' Y'+sg(p.y,p.yNeg)+' · подход Z'+p.app+' → Z'+sg(p.start,p.startNeg)+' F'+p.feed;
+    return 'Точка '+(i+1)+' ('+OPS[p.op].title+'): X'+sg(p.x,p.xNeg)+' Y'+sg(p.y,p.yNeg)+' · подход Z'+sg(p.app,p.appNeg)+' → Z'+sg(p.start,p.startNeg)+' F'+p.feed+' · безоп. Z'+sg(p.safe,p.safeNeg);
   });
   $('pointsMsg').textContent=''; $('pointsMsg').className='hint';
   $('pointsWarn').textContent='Точек: '+S.points.length+'. Проверьте X, Y и Z каждой точки перед генерацией:\n'+rows.join('\n');
@@ -780,7 +783,7 @@ function genProgram(){
   var comment='OBNULENIE';
   for(var ci=0;ci<nm.length;ci++){var cand=comment+(ci?', ':' ')+nm[ci];if(cand.length>60){comment+=' ...';break;}comment=cand;}
 
-  var safe0=parseNum(S.points[0].safe);
+  var safe0=signedNum(S.points[0].safe,S.points[0].safeNeg);
   if(safe0===null){msg.textContent='Точка 1: укажите безопасную Z';msg.className='hint error';return;}
 
   var lines=[];
@@ -807,7 +810,7 @@ function genProgram(){
     if(!needValue(m,p.op)&&(diam||cycle)){msg.textContent=n+'укажите размер';msg.className='hint error';return;}
     if(!needValue(m,p.op)&&p.op==='Z'&&m!=='renishaw'){/* не бывает */ }
 
-    var app=parseNum(p.app), feed=parseNum(p.feed), safe=parseNum(p.safe), z=parseNum(p.start);
+    var app=signedNum(p.app,p.appNeg), feed=parseNum(p.feed), safe=signedNum(p.safe,p.safeNeg), z=parseNum(p.start);
     if(app===null){msg.textContent=n+'укажите Z подхода';msg.className='hint error';return;}
     if(feed===null||feed<=0){msg.textContent=n+'подача должна быть больше 0';msg.className='hint error';return;}
     if(safe===null){msg.textContent=n+'укажите безопасную Z';msg.className='hint error';return;}
@@ -887,7 +890,7 @@ document.addEventListener('focusout',function(e){
   if(!el||!el.getAttribute)return;
   var f=el.getAttribute('data-f'); if(!f)return;
   // знак отдельно хранится только у этих полей; в остальных минус остаётся в числе
-  if(['val','x','y','start'].indexOf(f)<0)return;
+  if(['val','x','y','start','app','safe'].indexOf(f)<0)return;
   if(!hasNeg(el.value))return;
   var c=ctxOf(el); if(!c.obj)return;
   el.value=String(el.value).replace(/^\s*[\u2212\u2013\u2014\-]\s*/,'');
@@ -902,9 +905,7 @@ document.addEventListener('click',function(e){
     var cs=ctxOf(s); if(!cs.obj)return;
     var fs=s.getAttribute('data-sign');
     stripMinus(cs,fs);
-    if(fs==='x')cs.obj.xNeg=!cs.obj.xNeg;
-    else if(fs==='y')cs.obj.yNeg=!cs.obj.yNeg;
-    else if(fs==='start')cs.obj.startNeg=!cs.obj.startNeg;
+    cs.obj[fs+'Neg']=!cs.obj[fs+'Neg'];
     paintSign(cs);
     if(cs.obj!==S)progUnconfirm();
     return;
